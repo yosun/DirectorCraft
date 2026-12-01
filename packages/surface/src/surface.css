@@ -1,0 +1,829 @@
+/* DirectorCraft surface. Theme = CSS variables only; renderers read the same variables (THEME_TOKENS). */
+
+.dc-surface[data-theme='skeleton-crew'] {
+  --dc-bg: #14110f;
+  --dc-world-bg: #1d1814;
+  --dc-world-grid: #3a3128;
+  --dc-world-ground: #2a231c;
+  --dc-panel: #2b2420;
+  --dc-panel-hi: #4a3d33;
+  --dc-panel-lo: #120e0c;
+  --dc-panel-edge: #8a6d3b;
+  --dc-text: #efe3c8;
+  --dc-text-dim: #a89878;
+  --dc-accent: #c9a24a;
+  --dc-select: #7ee081;
+  --dc-target: #ff9d3c;
+  --dc-ok: #7ee081;
+  --dc-bad: #ff5d4d;
+  --dc-warn: #f2c14e;
+  --dc-unit: #6b8f71;
+  --dc-unit-edge: #d8c690;
+  --dc-team-1: #85c7f2;
+  --dc-team-2: #f2f23d;
+  --dc-team-3: #f26161;
+  --dc-team-4: #18f2b1;
+  --dc-team-5: #d977a8;
+  --dc-team-6: #937ee6;
+  --dc-team-7: #b2a212;
+  --dc-team-8: #bcf285;
+  --dc-hp-ok: #5ccf7a;
+  --dc-hp-warn: #f2c14e;
+  --dc-hp-bad: #ff6a5a;
+  --dc-fog: #1a1511;
+  --dc-shroud: #0a0807;
+  --dc-explored: #231d17;
+  --dc-res-1: #f2c14e;
+  --dc-res-2: #8fd18f;
+  --dc-res-3: #7fb0ff;
+  --dc-res-4: #e0d6c0;
+  --dc-sel-ring: #7ee081;
+  --dc-minimap-bg: #0f0c0a;
+  --dc-bone: #efe3c8;
+  --dc-ink: #14110f;
+  --dc-bevel: 3px;
+  --dc-radius: 2px;
+  --dc-font: 'Trebuchet MS', 'Segoe UI', sans-serif;
+}
+.dc-surface[data-theme='neutral'] {
+  --dc-bg: #f4f5f7;
+  --dc-world-bg: #ffffff;
+  --dc-world-grid: #dfe3e8;
+  --dc-world-ground: #eef1f5;
+  --dc-panel: #ffffff;
+  --dc-panel-hi: #ffffff;
+  --dc-panel-lo: #ffffff;
+  --dc-panel-edge: #c4cad3;
+  --dc-text: #1c2430;
+  --dc-text-dim: #5c6877;
+  --dc-accent: #2563eb;
+  --dc-select: #166534;
+  --dc-target: #a14a07;
+  --dc-ok: #166534;
+  --dc-bad: #b91c1c;
+  --dc-warn: #92400e;
+  --dc-unit: #3b82f6;
+  --dc-unit-edge: #1e3a8a;
+  --dc-team-1: #4418f2;
+  --dc-team-2: #a64c11;
+  --dc-team-3: #2e736c;
+  --dc-team-4: #9836d9;
+  --dc-team-5: #725ba6;
+  --dc-team-6: #30401a;
+  --dc-team-7: #4c0831;
+  --dc-team-8: #390959;
+  --dc-hp-ok: #166534;
+  --dc-hp-warn: #92400e;
+  --dc-hp-bad: #b91c1c;
+  --dc-fog: #c9cfd8;
+  --dc-shroud: #8b95a5;
+  --dc-explored: #dde2e9;
+  --dc-res-1: #8a5a00;
+  --dc-res-2: #166534;
+  --dc-res-3: #1d4ed8;
+  --dc-res-4: #374151;
+  --dc-sel-ring: #166534;
+  --dc-minimap-bg: #e8ecf1;
+  --dc-bone: #1c2430;
+  --dc-ink: #ffffff;
+  --dc-bevel: 0px;
+  --dc-radius: 6px;
+  --dc-font: system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+.dc-surface {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  height: 100%;
+  min-height: 480px;
+  background: var(--dc-bg);
+  color: var(--dc-text);
+  font: 13px/1.35 var(--dc-font);
+  outline: none;
+  position: relative;
+}
+.dc-surface *,
+.dc-surface *::before,
+.dc-surface *::after {
+  box-sizing: border-box;
+}
+.dc-surface:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--dc-accent);
+}
+
+/* Beveled panels (Skeleton Crew); flat on neutral because --dc-bevel is 0 */
+.dc-panel {
+  background: var(--dc-panel);
+  border: 1px solid var(--dc-panel-edge);
+  border-radius: var(--dc-radius);
+  box-shadow: inset var(--dc-bevel) var(--dc-bevel) 0 var(--dc-panel-hi), inset calc(var(--dc-bevel) * -1) calc(var(--dc-bevel) * -1) 0 var(--dc-panel-lo);
+}
+.dc-surface[data-theme='skeleton-crew'] .dc-panel {
+  border-width: 2px;
+}
+.dc-title {
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font-size: 11px;
+  color: var(--dc-accent);
+  margin: 0 0 4px;
+}
+
+.dc-top {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 4px 8px;
+  flex-wrap: wrap;
+}
+.dc-top .dc-spacer {
+  flex: 1;
+}
+.dc-btn {
+  background: var(--dc-panel);
+  color: var(--dc-text);
+  border: 1px solid var(--dc-panel-edge);
+  border-radius: var(--dc-radius);
+  box-shadow: inset var(--dc-bevel) var(--dc-bevel) 0 var(--dc-panel-hi), inset calc(var(--dc-bevel) * -1) calc(var(--dc-bevel) * -1) 0 var(--dc-panel-lo);
+  padding: 3px 8px;
+  font: inherit;
+  cursor: pointer;
+}
+.dc-btn:hover:not(:disabled) {
+  border-color: var(--dc-accent);
+}
+.dc-btn[aria-pressed='true'],
+.dc-btn[data-armed='true'] {
+  outline: 2px solid var(--dc-accent);
+}
+.dc-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.dc-btn[data-eligible='false'] {
+  /* dashed edge, not opacity: faded text would fall under 4.5:1 (X9) */
+  border-style: dashed;
+}
+
+.dc-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  gap: 6px;
+  padding: 0 6px;
+  min-height: 0;
+}
+.dc-center {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  gap: 4px;
+  min-height: 0;
+}
+.dc-viewport {
+  position: relative;
+  overflow: hidden;
+  background: var(--dc-world-bg);
+  min-height: 240px;
+  touch-action: none;
+  user-select: none;
+}
+.dc-viewport[data-armed='true'],
+.dc-viewport[data-placing='true'] {
+  cursor: crosshair;
+}
+.dc-viewport-inner {
+  position: absolute;
+  inset: 0;
+}
+.dc-dragbox {
+  position: absolute;
+  border: 1px solid var(--dc-select);
+  background: color-mix(in srgb, var(--dc-select) 18%, transparent);
+  pointer-events: none;
+}
+.dc-banner {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  padding: 3px 8px;
+  pointer-events: none;
+  z-index: 2;
+}
+.dc-banner[data-valid='false'] {
+  border-color: var(--dc-bad);
+  color: var(--dc-bad);
+}
+.dc-banner[data-valid='true'] {
+  border-color: var(--dc-ok);
+}
+.dc-widgets {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.dc-widget {
+  padding: 6px 8px;
+}
+.dc-widget-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.dc-side {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+  overflow: auto;
+}
+.dc-queue {
+  padding: 6px 8px;
+  /* content-sized so every queued command stays visible; scrolls only past half the column */
+  flex: 0 0 auto;
+  min-height: 96px;
+  max-height: 24%;
+  overflow: auto;
+}
+.dc-queue,
+.dc-scroll {
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--dc-panel-edge) transparent;
+}
+/* scroll affordance that survives overlay scrollbars: shadows at the clipped edges (longhands keep the panel colour) */
+.dc-scroll {
+  background-image:
+    linear-gradient(var(--dc-panel) 30%, transparent),
+    linear-gradient(transparent, var(--dc-panel) 70%),
+    radial-gradient(farthest-side at 50% 0, rgba(0, 0, 0, 0.55), transparent),
+    radial-gradient(farthest-side at 50% 100%, rgba(0, 0, 0, 0.55), transparent);
+  background-position: top, bottom, top, bottom;
+  background-size: 100% 14px, 100% 14px, 100% 7px, 100% 7px;
+  background-repeat: no-repeat;
+  background-attachment: local, local, scroll, scroll;
+}
+.dc-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 6px;
+  border-top: 1px dashed var(--dc-panel-edge);
+  padding: 3px 0;
+}
+.dc-row small {
+  color: var(--dc-text-dim);
+}
+.dc-chip {
+  display: inline-block;
+  padding: 0 6px;
+  border: 1px solid var(--dc-panel-edge);
+  border-radius: 99px;
+  font-size: 11px;
+}
+.dc-chip[data-state='confirmed'] {
+  border-color: var(--dc-ok);
+  color: var(--dc-ok);
+}
+.dc-chip[data-state='failed'],
+.dc-chip[data-state='rejected'] {
+  border-color: var(--dc-bad);
+  color: var(--dc-bad);
+}
+.dc-chip[data-state='unresolved'],
+.dc-chip[data-state='requested'],
+.dc-chip[data-state='running'] {
+  border-color: var(--dc-warn);
+  color: var(--dc-warn);
+}
+
+.dc-shortcuts {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 4px 8px;
+}
+.dc-shortcuts input,
+.dc-palette input,
+.dc-palette select {
+  background: var(--dc-world-bg);
+  color: var(--dc-text);
+  border: 1px solid var(--dc-panel-edge);
+  border-radius: var(--dc-radius);
+  padding: 3px 6px;
+  font: inherit;
+}
+.dc-shortcuts input {
+  flex: 1;
+}
+.dc-result {
+  padding: 3px 8px;
+  min-height: 24px;
+}
+.dc-result[data-ok='false'] {
+  color: var(--dc-bad);
+}
+
+.dc-hud {
+  display: grid;
+  grid-template-columns: var(--dc-minimap-w, 180px) 200px minmax(0, 1fr) 560px;
+  gap: 6px;
+  padding: 6px;
+  /* tall enough that the Commands cards (up to nine in AWSCraft) show their reason text in three columns; the panel scrolls for the rest (a card is never clipped sideways) */
+  height: max(clamp(170px, 23.5vh, 210px), calc(var(--dc-minimap-h, 0px) + 64px));
+}
+.dc-hud > * {
+  padding: 6px 8px;
+  min-height: 0;
+  overflow: auto;
+}
+.dc-minimap canvas {
+  width: 100%;
+  height: var(--dc-minimap-h, 120px);
+  display: block;
+  background: var(--dc-world-bg);
+  border: 1px solid var(--dc-panel-edge);
+}
+.dc-portrait {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.dc-portrait .dc-art {
+  width: 84px;
+  height: 84px;
+  display: grid;
+  place-items: center;
+  background: var(--dc-world-bg);
+  border: 1px solid var(--dc-panel-edge);
+}
+.dc-art img,
+.dc-art svg,
+.dc-art-svg {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.dc-art-initials {
+  font-weight: 700;
+  font-size: 26px;
+  color: var(--dc-accent);
+}
+.dc-card {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 4px;
+  align-content: start;
+}
+.dc-card .dc-btn {
+  min-height: 34px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.dc-card small {
+  display: block;
+  color: var(--dc-text-dim);
+  font-size: 10px;
+}
+.dc-kv {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0 8px;
+}
+.dc-kv dt {
+  color: var(--dc-text-dim);
+}
+.dc-kv dd {
+  margin: 0;
+  word-break: break-all;
+}
+
+.dc-palette {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  width: 260px;
+  max-height: 70%;
+  overflow: auto;
+  padding: 8px;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.dc-palette label {
+  display: grid;
+  gap: 2px;
+}
+.dc-err {
+  color: var(--dc-bad);
+  font-size: 12px;
+}
+
+/* Context hint bar and help panel (view state only) */
+.dc-hint {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 4px 6px 0;
+  padding: 4px 8px;
+  min-height: 30px;
+}
+.dc-hint-text {
+  flex: 1;
+  min-width: 0;
+}
+.dc-hint[data-hint-kind='armed'],
+.dc-hint[data-hint-kind='placing'] {
+  border-color: var(--dc-target);
+}
+.dc-hint[data-hint-kind='armed'] .dc-hint-text,
+.dc-hint[data-hint-kind='placing'] .dc-hint-text {
+  color: var(--dc-target);
+  font-weight: 700;
+}
+.dc-help-btn {
+  width: 26px;
+  padding: 3px 0;
+  font-weight: 800;
+  border-radius: 50%;
+}
+.dc-help {
+  position: absolute;
+  top: 84px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(560px, calc(100% - 24px));
+  padding: 10px 14px;
+  z-index: 20;
+}
+.dc-help-steps {
+  margin: 4px 0 8px;
+  padding-left: 20px;
+  display: grid;
+  gap: 4px;
+}
+.dc-help-domain {
+  margin: 4px 0;
+  color: var(--dc-text);
+}
+.dc-help code {
+  color: var(--dc-accent);
+}
+.dc-help-actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-top: 8px;
+}
+.dc-help-actions small {
+  color: var(--dc-text-dim);
+}
+.dc-card-title {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+/* Command-card argument form (floats above the HUD, bottom right) */
+.dc-card-cell {
+  display: flex;
+  gap: 2px;
+  min-width: 0;
+}
+.dc-card-cell > .dc-btn:first-child {
+  flex: 1;
+  min-width: 0;
+}
+.dc-opts {
+  font-size: 10px;
+  padding: 0 4px;
+  align-self: stretch;
+}
+.dc-argform {
+  position: absolute;
+  right: 12px;
+  bottom: 182px;
+  width: 320px;
+  max-height: 60%;
+  overflow: auto;
+  padding: 8px 10px;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.dc-field {
+  display: grid;
+  gap: 2px;
+}
+.dc-argform input,
+.dc-argform select,
+.dc-palette input,
+.dc-palette select {
+  background: var(--dc-world-bg);
+  color: var(--dc-text);
+  border: 1px solid var(--dc-panel-edge);
+  border-radius: var(--dc-radius);
+  padding: 3px 6px;
+  font: inherit;
+}
+.dc-argform [aria-invalid='true'],
+.dc-palette [aria-invalid='true'] {
+  border-color: var(--dc-bad);
+}
+.dc-opt,
+.dc-dim {
+  color: var(--dc-text-dim);
+}
+.dc-hint-inline {
+  color: var(--dc-target);
+  font-weight: 700;
+}
+.dc-argform-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+.dc-primary {
+  border-color: var(--dc-accent);
+}
+
+.dc-undo {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+/* Failures read near the action (X4) */
+.dc-toast {
+  position: absolute;
+  width: 288px;
+  padding: 6px 8px;
+  z-index: 4;
+  pointer-events: none;
+  border-color: var(--dc-bad);
+  color: var(--dc-text);
+}
+.dc-toast strong {
+  color: var(--dc-bad);
+}
+.dc-card-note {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.dc-card .dc-btn[aria-disabled='true'] small {
+  white-space: normal;
+  color: var(--dc-warn);
+}
+
+.dc-queue-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  position: sticky;
+  top: 0;
+  background: var(--dc-panel);
+  z-index: 1;
+}
+.dc-queue-head .dc-title {
+  margin: 0;
+}
+.dc-queue-actions {
+  display: flex;
+  gap: 4px;
+}
+.dc-queue-actions .dc-btn {
+  padding: 1px 6px;
+  font-size: 11px;
+}
+.dc-queue[data-collapsed='true'] {
+  min-height: 0;
+}
+.dc-row small {
+  overflow-wrap: anywhere;
+}
+
+.dc-reset {
+  position: absolute;
+  top: 25%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(460px, calc(100% - 24px));
+  padding: 10px 14px;
+  z-index: 30;
+}
+.dc-reset p {
+  margin: 4px 0;
+}
+.dc-reset-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.dc-reset-actions .dc-spacer {
+  flex: 1;
+}
+.dc-danger {
+  border-color: var(--dc-bad);
+  color: var(--dc-bad);
+}
+
+/* ---- keyboard and accessibility (X8, X9) ---------------------------------------------------- */
+.dc-surface button:focus-visible,
+.dc-surface input:focus-visible,
+.dc-surface select:focus-visible,
+.dc-surface textarea:focus-visible,
+.dc-surface [tabindex]:focus-visible {
+  outline: 3px solid var(--dc-accent);
+  outline-offset: 2px;
+}
+.dc-viewport:focus-visible {
+  outline-offset: -3px;
+}
+.dc-kbcursor {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  margin: -11px 0 0 -11px;
+  border: 2px solid var(--dc-target);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--dc-target) 20%, transparent);
+  pointer-events: none;
+  z-index: 5;
+}
+.dc-kbcursor::before,
+.dc-kbcursor::after {
+  content: '';
+  position: absolute;
+  background: var(--dc-target);
+}
+.dc-kbcursor::before {
+  left: 50%;
+  top: -5px;
+  bottom: -5px;
+  width: 2px;
+  margin-left: -1px;
+}
+.dc-kbcursor::after {
+  top: 50%;
+  left: -5px;
+  right: -5px;
+  height: 2px;
+  margin-top: -1px;
+}
+.dc-entities {
+  padding: 4px 8px;
+  flex: 0 0 auto;
+}
+.dc-entities .dc-title {
+  margin: 0;
+}
+.dc-entities-toggle {
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--dc-accent);
+}
+.dc-entities-help {
+  margin: 4px 0;
+  font-size: 11px;
+}
+.dc-entity-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 160px;
+  overflow: auto;
+}
+.dc-entity {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  padding: 2px 6px;
+  border-left: 3px solid transparent;
+  cursor: pointer;
+}
+.dc-entity[aria-selected='true'] {
+  border-left-color: var(--dc-select);
+  background: color-mix(in srgb, var(--dc-select) 16%, transparent);
+  font-weight: 700;
+}
+.dc-entity[data-flagged='true'] {
+  border-left-color: var(--dc-bad);
+  color: var(--dc-bad);
+}
+.dc-palette-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.dc-palette-list li {
+  margin-bottom: 3px;
+}
+.dc-palette-list .dc-btn {
+  display: block;
+  width: 100%;
+  text-align: left;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dc-surface *,
+  .dc-surface *::before,
+  .dc-surface *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---- responsive (X10) ------------------------------------------------------------------------ */
+/* Narrow desktop windows: the HUD drops the minimap column so nothing overflows or overlaps. */
+@media (max-width: 1100px) {
+  .dc-hud {
+    grid-template-columns: 150px minmax(0, 1fr) minmax(0, 1.4fr);
+  }
+  .dc-hud .dc-minimap {
+    display: none;
+  }
+  .dc-main {
+    grid-template-columns: minmax(0, 1fr) 240px;
+  }
+}
+/* Phones and small tablets: one column, the page scrolls instead of the panels. */
+@media (max-width: 760px) {
+  .dc-surface {
+    height: auto;
+    min-height: 100%;
+    grid-template-rows: auto auto auto auto;
+  }
+  .dc-main {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+  }
+  .dc-center {
+    grid-template-rows: 300px auto auto;
+  }
+  .dc-viewport {
+    min-height: 300px;
+  }
+  .dc-side {
+    overflow: visible;
+  }
+  .dc-queue {
+    max-height: 220px;
+  }
+  .dc-hud {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+  }
+  .dc-hud > * {
+    overflow: visible;
+  }
+  .dc-hud .dc-minimap {
+    display: none;
+  }
+  .dc-card {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .dc-top {
+    gap: 6px;
+  }
+  .dc-argform {
+    position: fixed;
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    width: auto;
+    max-height: 70vh;
+    z-index: 40;
+  }
+  .dc-palette {
+    left: 4px;
+    right: 4px;
+    width: auto;
+  }
+  .dc-help,
+  .dc-reset {
+    top: 120px;
+  }
+}
+
+/* Irreversible tag on a command card (X5) and the folded simulator steps in the Queue */
+.dc-irrev { display: block; color: var(--dc-warn); font-weight: 700; }
+.dc-kv[hidden] { display: none; }
+.dc-steps { margin: 2px 0; }
+.dc-steps > summary { cursor: pointer; color: var(--dc-text-dim); font-size: 11px; }
+
+/* ---- RTS surface (D2): banners and the opt-in layers below only apply to domains that register them */
+.dc-banner-row {
+  margin: 0 6px;
+  padding: 4px 8px;
+  border-color: var(--dc-warn);
+  color: var(--dc-text);
+}

@@ -1,0 +1,19 @@
+{
+  "_note": "Asset-swap manifest. `art` is the placeholder generator (original drawing, see LICENSE-NOTE.md). `official` stays null until AWS terms are confirmed; then drop licensed SVGs under assets/official/ and set the file name.",
+  "status": "placeholder",
+  "keys": {
+    "region": { "label": "Region", "badge": "REGION", "resource": "Region", "parentService": "AWS Cloud", "color": "#1d3557", "art": "region", "official": { "world": null, "inspector": null } },
+    "vpc": { "label": "VPC", "badge": "VPC", "resource": "VPC", "parentService": "Amazon VPC", "color": "#6b8e23", "art": "vpc", "official": { "world": null, "inspector": null } },
+    "availability-zone": { "label": "Availability Zone", "badge": "AZ", "resource": "Availability Zone", "parentService": "AWS Cloud", "color": "#4a6fa5", "art": "zone", "official": { "world": null, "inspector": null } },
+    "subnet": { "label": "Subnet", "badge": "VPC", "resource": "Subnet", "parentService": "Amazon VPC", "color": "#6b8e23", "art": "subnet", "official": { "world": null, "inspector": null } },
+    "route53": { "label": "Route 53", "badge": "R53", "resource": "Alias record", "parentService": "Amazon Route 53", "color": "#8c4fff", "art": "route53", "official": { "world": null, "inspector": null } },
+    "alb": { "label": "Application Load Balancer", "badge": "ELB", "resource": "Application Load Balancer", "parentService": "Elastic Load Balancing", "color": "#8c4fff", "art": "alb", "official": { "world": null, "inspector": null } },
+    "listener": { "label": "Listener", "badge": "ELB", "resource": "Listener", "parentService": "Elastic Load Balancing", "color": "#8c4fff", "art": "listener", "official": { "world": null, "inspector": null } },
+    "target-group": { "label": "Target group", "badge": "ELB", "resource": "Target group", "parentService": "Elastic Load Balancing", "color": "#8c4fff", "art": "target-group", "official": { "world": null, "inspector": null } },
+    "ec2": { "label": "EC2 instance", "badge": "EC2", "resource": "Instance", "parentService": "Amazon EC2", "color": "#e8791e", "art": "ec2", "official": { "world": null, "inspector": null } },
+    "launch-template": { "label": "Launch template", "badge": "EC2", "resource": "Launch template", "parentService": "Amazon EC2", "color": "#e8791e", "art": "launch-template", "official": { "world": null, "inspector": null } },
+    "asg": { "label": "Auto Scaling group", "badge": "ASG", "resource": "Auto Scaling group", "parentService": "Amazon EC2", "color": "#e8791e", "art": "asg", "official": { "world": null, "inspector": null } },
+    "rds": { "label": "RDS instance", "badge": "RDS", "resource": "DB instance", "parentService": "Amazon RDS", "color": "#3b5bd6", "art": "rds", "official": { "world": null, "inspector": null } },
+    "s3-bucket": { "label": "S3 bucket", "badge": "S3", "resource": "Bucket", "parentService": "Amazon S3", "color": "#4f9a2a", "art": "s3", "official": { "world": null, "inspector": null } }
+  }
+}

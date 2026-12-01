@@ -1,0 +1,19 @@
+{
+  "name": "@directorcraft/e2e",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "e2e": "playwright test -c ../playwright.config.ts",
+    "e2e:prod": "PROD=1 playwright test -c ../playwright.config.ts",
+    "e2e:perf": "PERF=1 playwright test -c ../playwright.config.ts",
+    "e2e:perf:prod": "PERF=1 PROD=1 playwright test -c ../playwright.config.ts"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1"
+  }
+}

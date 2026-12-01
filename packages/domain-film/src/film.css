@@ -1,0 +1,65 @@
+/* FilmCraft panels. Colours come from the surface theme variables only (Skeleton Crew and neutral). */
+.film-box {
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 0 0 auto;
+  font-size: 12px;
+  color: var(--dc-text);
+}
+.film-box-title {
+  margin: 0;
+}
+.film-dim,
+.film-box small {
+  color: var(--dc-text-dim);
+}
+.film-error {
+  color: var(--dc-bad);
+}
+.film-ok {
+  color: var(--dc-ok);
+}
+.film-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.film-btn {
+  font-size: 11px;
+  padding: 2px 8px;
+}
+.film-num {
+  width: 64px;
+  background: var(--dc-bg);
+  color: var(--dc-text);
+  border: 1px solid var(--dc-panel-edge);
+  font: inherit;
+}
+.film-grid {
+  display: grid;
+  grid-template-columns: auto repeat(4, auto);
+  gap: 4px;
+  align-items: center;
+  justify-content: start;
+}
+.film-way {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+  padding: 3px 0;
+  border-top: 1px dashed var(--dc-panel-edge);
+}
+.film-way > span:first-child {
+  width: 66px;
+}
+.film-way[data-selected='true'] {
+  outline: 1px solid var(--dc-accent);
+}
+.film-scrub {
+  width: 140px;
+  accent-color: var(--dc-accent);
+}

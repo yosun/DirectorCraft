@@ -1,0 +1,1 @@
+Drop licensed official SVGs here only after assets/LICENSE-NOTE.md records the terms. Named <key>.world.svg / <key>.inspector.svg (keys: see assets/manifest.json). Empty on purpose: nothing from AWS is bundled.

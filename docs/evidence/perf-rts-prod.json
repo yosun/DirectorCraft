@@ -1,0 +1,376 @@
+{
+  "mode": "production build (vite preview)",
+  "chromium": "headless, swiftshader WebGL (software): frame numbers are a lower bound, real GPU fps UNVERIFIED",
+  "firstInteractionRealmCraft": {
+    "runsMs": [
+      2612,
+      473,
+      446,
+      452,
+      478
+    ],
+    "medianMs": 473,
+    "budgetMs": 2500,
+    "asserted": true
+  },
+  "firstInteractionOutpostCraft": {
+    "runsMs": [
+      435,
+      436,
+      460,
+      456,
+      452
+    ],
+    "medianMs": 452,
+    "budgetMs": 2500,
+    "asserted": true
+  },
+  "journal1000RealmCraft": {
+    "commandsAccepted": 1001,
+    "playMs": 20917,
+    "gameTicks": 1019,
+    "stored": {
+      "events": 2094,
+      "bytes": 907266,
+      "kinds": {
+        "command:start-skirmish": 1,
+        "domain": 1004,
+        "command:engine-sync": 46,
+        "entity.created": 86,
+        "command:engine-snapshot": 2,
+        "command:set-speed": 1,
+        "command:move": 954
+      }
+    },
+    "reloadToPlayableMs": [
+      160,
+      321
+    ],
+    "shortJournalReloadMs": [
+      129,
+      254
+    ],
+    "journalCostMs": 31,
+    "budgetMs": 1000,
+    "asserted": true
+  },
+  "journal1000OutpostCraft": {
+    "commandsAccepted": 1000,
+    "playMs": 20422,
+    "gameTicks": 995,
+    "stored": {
+      "events": 2028,
+      "bytes": 748143,
+      "kinds": {
+        "command:start-skirmish": 1,
+        "domain": 1003,
+        "command:engine-sync": 45,
+        "entity.created": 22,
+        "command:engine-snapshot": 2,
+        "command:set-speed": 1,
+        "command:move": 954
+      }
+    },
+    "reloadToPlayableMs": [
+      139,
+      286
+    ],
+    "shortJournalReloadMs": [
+      114,
+      207
+    ],
+    "journalCostMs": 25,
+    "budgetMs": 1000,
+    "asserted": true
+  },
+  "framesRealmCraft": {
+    "note": "headless Chromium on this machine, no GPU measured: real GPU fps UNVERIFIED",
+    "fourWorkers1xSwiftShader": {
+      "seconds": 12,
+      "ticks": 120,
+      "frames": 719,
+      "meanFrameMs": 16.7,
+      "fps": 60,
+      "p50Ms": 16.7,
+      "p95Ms": 16.7,
+      "maxMs": 16.8,
+      "longTasks": 0,
+      "longTaskTotalMs": 0,
+      "mainThreadTaskMsPerTick": 2.21,
+      "scriptMsPerTick": 1.32,
+      "layoutMsPerTick": 0.01
+    },
+    "units300at1xSwiftShader": {
+      "seconds": 12,
+      "ticks": 119,
+      "frames": 112,
+      "meanFrameMs": 106.4,
+      "fps": 9.4,
+      "p50Ms": 100.1,
+      "p95Ms": 133.3,
+      "maxMs": 150.1,
+      "longTasks": 0,
+      "longTaskTotalMs": 0,
+      "mainThreadTaskMsPerTick": 2.67,
+      "scriptMsPerTick": 2.19,
+      "layoutMsPerTick": 0.01
+    },
+    "units300at4xSwiftShader": {
+      "seconds": 12,
+      "ticks": 479,
+      "frames": 113,
+      "meanFrameMs": 105.2,
+      "fps": 9.5,
+      "p50Ms": 116.5,
+      "p95Ms": 116.8,
+      "maxMs": 133.4,
+      "longTasks": 0,
+      "longTaskTotalMs": 0,
+      "mainThreadTaskMsPerTick": 1.37,
+      "scriptMsPerTick": 1.2,
+      "layoutMsPerTick": 0.01
+    },
+    "units300at1xDefaultRaster": {
+      "seconds": 12,
+      "ticks": 120,
+      "frames": 720,
+      "meanFrameMs": 16.7,
+      "fps": 60,
+      "p50Ms": 16.7,
+      "p95Ms": 16.8,
+      "maxMs": 16.8,
+      "longTasks": 0,
+      "longTaskTotalMs": 0,
+      "mainThreadTaskMsPerTick": 51.36,
+      "scriptMsPerTick": 6.47,
+      "layoutMsPerTick": 0.01
+    },
+    "unitsOnTheField": 600
+  },
+  "framesOutpostCraft": {
+    "note": "headless Chromium on this machine, no GPU measured: real GPU fps UNVERIFIED",
+    "fourWorkers1xSwiftShader": {
+      "seconds": 12,
+      "ticks": 120,
+      "frames": 720,
+      "meanFrameMs": 16.7,
+      "fps": 60,
+      "p50Ms": 16.7,
+      "p95Ms": 16.7,
+      "maxMs": 16.8,
+      "longTasks": 0,
+      "longTaskTotalMs": 0,
+      "mainThreadTaskMsPerTick": 2.06,
+      "scriptMsPerTick": 1.22,
+      "layoutMsPerTick": 0.01
+    },
+    "units300at1xSwiftShader": {
+      "seconds": 12,
+      "ticks": 120,
+      "frames": 110,
+      "meanFrameMs": 108.3,
+      "fps": 9.2,
+      "p50Ms": 116.6,
+      "p95Ms": 116.7,
+      "maxMs": 183.3,
+      "longTasks": 0,
+      "longTaskTotalMs": 0,
+      "mainThreadTaskMsPerTick": 2.61,
+      "scriptMsPerTick": 2.13,
+      "layoutMsPerTick": 0.01
+    },
+    "units300at4xSwiftShader": {
+      "seconds": 12,
+      "ticks": 478,
+      "frames": 116,
+      "meanFrameMs": 102,
+      "fps": 9.8,
+      "p50Ms": 100,
+      "p95Ms": 116.7,
+      "maxMs": 133.4,
+      "longTasks": 0,
+      "longTaskTotalMs": 0,
+      "mainThreadTaskMsPerTick": 1.19,
+      "scriptMsPerTick": 1.02,
+      "layoutMsPerTick": 0.01
+    },
+    "units300at1xDefaultRaster": {
+      "seconds": 12,
+      "ticks": 120,
+      "frames": 721,
+      "meanFrameMs": 16.7,
+      "fps": 60,
+      "p50Ms": 16.7,
+      "p95Ms": 16.8,
+      "maxMs": 16.8,
+      "longTasks": 0,
+      "longTaskTotalMs": 0,
+      "mainThreadTaskMsPerTick": 53.29,
+      "scriptMsPerTick": 6.47,
+      "layoutMsPerTick": 0.01
+    },
+    "unitsOnTheField": 600
+  },
+  "tenMinutesRealmCraftPracticeTarget": {
+    "variant": "practice target: nobody attacks: the game runs the full 10 game minutes",
+    "gameTicks": 6017,
+    "gameMinutes": 10,
+    "gameOver": null,
+    "realSeconds": 150,
+    "unitsPeak": 8,
+    "indexedDbMB": 0.69,
+    "journal": {
+      "events": 722,
+      "bytes": 1432728,
+      "kinds": {
+        "command:start-skirmish": 1,
+        "domain": 318,
+        "command:engine-sync": 304,
+        "entity.created": 86,
+        "command:engine-snapshot": 11,
+        "command:harvest": 1,
+        "command:set-speed": 1
+      }
+    },
+    "syncs": 304,
+    "snapshots": 11,
+    "localStorageBytes": 232,
+    "reloadToPlayableMs": 114
+  },
+  "tenMinutesRealmCraftEasyTurtle": {
+    "variant": "one Easy Turtle computer: the computer builds up and kills the idle player before 10 game minutes; the numbers are for the minutes that were played",
+    "gameTicks": 5326,
+    "gameMinutes": 8.9,
+    "gameOver": "elimination",
+    "realSeconds": 134,
+    "unitsPeak": 20,
+    "indexedDbMB": 0.71,
+    "journal": {
+      "events": 688,
+      "bytes": 1425869,
+      "kinds": {
+        "command:start-skirmish": 1,
+        "domain": 281,
+        "command:engine-sync": 268,
+        "entity.created": 110,
+        "command:engine-snapshot": 10,
+        "command:harvest": 1,
+        "command:set-speed": 1,
+        "entity.removed": 16
+      }
+    },
+    "syncs": 268,
+    "snapshots": 10,
+    "localStorageBytes": 209,
+    "reloadToPlayableMs": 106
+  },
+  "tenMinutesOutpostCraftPracticeTarget": {
+    "variant": "practice target: nobody attacks: the game runs the full 10 game minutes",
+    "gameTicks": 6015,
+    "gameMinutes": 10,
+    "gameOver": null,
+    "realSeconds": 150,
+    "unitsPeak": 8,
+    "indexedDbMB": 0.66,
+    "journal": {
+      "events": 659,
+      "bytes": 688857,
+      "kinds": {
+        "command:start-skirmish": 1,
+        "domain": 318,
+        "command:engine-sync": 304,
+        "entity.created": 22,
+        "command:engine-snapshot": 11,
+        "command:harvest": 1,
+        "command:set-speed": 1,
+        "entity.removed": 1
+      }
+    },
+    "syncs": 304,
+    "snapshots": 11,
+    "localStorageBytes": 226,
+    "reloadToPlayableMs": 102
+  },
+  "tenMinutesOutpostCraftEasyTurtle": {
+    "variant": "one Easy Turtle computer: the computer builds up and kills the idle player before 10 game minutes; the numbers are for the minutes that were played",
+    "gameTicks": 3047,
+    "gameMinutes": 5.1,
+    "gameOver": "elimination",
+    "realSeconds": 76,
+    "unitsPeak": 19,
+    "indexedDbMB": 0.45,
+    "journal": {
+      "events": 387,
+      "bytes": 501194,
+      "kinds": {
+        "command:start-skirmish": 1,
+        "domain": 164,
+        "command:engine-sync": 154,
+        "entity.created": 47,
+        "command:engine-snapshot": 7,
+        "command:harvest": 1,
+        "command:set-speed": 1,
+        "entity.removed": 12
+      }
+    },
+    "syncs": 154,
+    "snapshots": 7,
+    "localStorageBytes": 203,
+    "reloadToPlayableMs": 94
+  },
+  "bundleGzip": {
+    "budgetKB": 500,
+    "rows": [
+      {
+        "ok": true,
+        "route": "initial (entry + static)",
+        "gzipKB": 143.5
+      },
+      {
+        "ok": true,
+        "route": "route via ../../packages/domain-film/src/index.ts",
+        "gzipKB": 415.4
+      },
+      {
+        "ok": true,
+        "route": "route via ../../packages/widget-timeline/src/index.ts",
+        "gzipKB": 145.8
+      },
+      {
+        "ok": true,
+        "route": "route via ../../packages/domain-crew/src/index.ts",
+        "gzipKB": 162.8
+      },
+      {
+        "ok": true,
+        "route": "route via ../../packages/domain-aws/src/index.ts",
+        "gzipKB": 173.5
+      },
+      {
+        "ok": true,
+        "route": "route via _src-0rk-9AQ1.js",
+        "gzipKB": 244.1
+      },
+      {
+        "ok": true,
+        "route": "route via src/rts/RtsDialogs.tsx",
+        "gzipKB": 250.3
+      },
+      {
+        "ok": true,
+        "route": "route via src/rts/ArtDrawer.tsx",
+        "gzipKB": 281.1
+      },
+      {
+        "ok": true,
+        "route": "route via src/rts/session.ts",
+        "gzipKB": 246.8
+      },
+      {
+        "ok": true,
+        "route": "route via src/rts/RtsGate.tsx",
+        "gzipKB": 247.2
+      }
+    ]
+  }
+}

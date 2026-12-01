@@ -1,0 +1,708 @@
+[
+ {
+  "seq": 0,
+  "at": 10,
+  "cause": {
+   "commandId": "r1"
+  },
+  "kind": "command.accepted",
+  "commandId": "r1",
+  "payload": {
+   "args": {
+    "size": 3
+   },
+   "capability": "reinforce",
+   "domain": "aws",
+   "entityIds": [
+    "asg-barracks"
+   ]
+  },
+  "canonical": "{\"args\":{\"size\":3},\"capability\":\"reinforce\",\"domain\":\"aws\",\"entityIds\":[\"asg-barracks\"]}",
+  "actor": "operator",
+  "origin": "command-card",
+  "outcome": {
+   "state": "requested",
+   "source": "Local simulator"
+  }
+ },
+ {
+  "seq": 1,
+  "at": 10,
+  "cause": {
+   "commandId": "r1"
+  },
+  "kind": "job.submitted",
+  "job": {
+   "jobId": "r1#job0",
+   "commandId": "r1",
+   "adapter": "aws-sim",
+   "operation": "setCapacity",
+   "input": {
+    "asg": "asg-barracks",
+    "size": 3
+   },
+   "state": "requested",
+   "source": "Local simulator",
+   "observationKeys": []
+  }
+ },
+ {
+  "seq": 2,
+  "at": 10,
+  "cause": {
+   "commandId": "r1"
+  },
+  "kind": "job.updated",
+  "jobId": "r1#job0",
+  "state": "running"
+ },
+ {
+  "seq": 3,
+  "at": 10,
+  "cause": {
+   "commandId": "t1"
+  },
+  "kind": "command.accepted",
+  "commandId": "t1",
+  "payload": {
+   "args": {},
+   "capability": "advance-simulator",
+   "domain": "aws",
+   "entityIds": []
+  },
+  "canonical": "{\"args\":{},\"capability\":\"advance-simulator\",\"domain\":\"aws\",\"entityIds\":[]}",
+  "actor": "operator",
+  "origin": "system",
+  "outcome": {
+   "state": "requested",
+   "source": "Local simulator"
+  }
+ },
+ {
+  "seq": 4,
+  "at": 10,
+  "cause": {
+   "commandId": "t1"
+  },
+  "kind": "job.submitted",
+  "job": {
+   "jobId": "t1#job0",
+   "commandId": "t1",
+   "adapter": "aws-sim",
+   "operation": "advance",
+   "input": {
+    "observation": {
+     "source": "aws-sim-fleet",
+     "eventId": "t1:desired",
+     "seq": 0,
+     "kind": "fleet.desired",
+     "payload": {
+      "desired": 3
+     }
+    }
+   },
+   "state": "requested",
+   "source": "Local simulator",
+   "observationKeys": []
+  }
+ },
+ {
+  "seq": 5,
+  "at": 10,
+  "cause": {
+   "commandId": "t1"
+  },
+  "kind": "job.updated",
+  "jobId": "t1#job0",
+  "state": "confirmed"
+ },
+ {
+  "seq": 6,
+  "at": 10,
+  "cause": {
+   "observationKey": "aws-sim-fleet|t1:desired",
+   "commandId": "t1"
+  },
+  "kind": "observation.applied",
+  "observation": {
+   "source": "aws-sim-fleet",
+   "eventId": "t1:desired",
+   "seq": 0,
+   "kind": "fleet.desired",
+   "payload": {
+    "desired": 3
+   },
+   "linkedJobId": "t1#job0"
+  },
+  "linkedCommandId": "t1",
+  "linkedJobId": "t1#job0"
+ },
+ {
+  "seq": 7,
+  "at": 10,
+  "cause": {
+   "observationKey": "aws-sim-fleet|t1:desired",
+   "commandId": "t1"
+  },
+  "kind": "domain",
+  "domain": "aws",
+  "type": "fleet-desired-set",
+  "payload": {
+   "desired": 3
+  }
+ },
+ {
+  "seq": 8,
+  "at": 10,
+  "cause": {
+   "commandId": "t2"
+  },
+  "kind": "command.accepted",
+  "commandId": "t2",
+  "payload": {
+   "args": {},
+   "capability": "advance-simulator",
+   "domain": "aws",
+   "entityIds": []
+  },
+  "canonical": "{\"args\":{},\"capability\":\"advance-simulator\",\"domain\":\"aws\",\"entityIds\":[]}",
+  "actor": "operator",
+  "origin": "system",
+  "outcome": {
+   "state": "requested",
+   "source": "Local simulator"
+  }
+ },
+ {
+  "seq": 9,
+  "at": 10,
+  "cause": {
+   "commandId": "t2"
+  },
+  "kind": "job.submitted",
+  "job": {
+   "jobId": "t2#job0",
+   "commandId": "t2",
+   "adapter": "aws-sim",
+   "operation": "advance",
+   "input": {
+    "observation": {
+     "source": "aws-sim-membership",
+     "eventId": "t2:membership",
+     "seq": 0,
+     "kind": "fleet.membership",
+     "payload": {
+      "asg": "asg-barracks",
+      "members": [
+       "ec2-1",
+       "ec2-2",
+       "t2:unit"
+      ],
+      "placements": {
+       "t2:unit": "subnet-a-private"
+      }
+     }
+    }
+   },
+   "state": "requested",
+   "source": "Local simulator",
+   "observationKeys": []
+  }
+ },
+ {
+  "seq": 10,
+  "at": 10,
+  "cause": {
+   "commandId": "t2"
+  },
+  "kind": "job.updated",
+  "jobId": "t2#job0",
+  "state": "confirmed"
+ },
+ {
+  "seq": 11,
+  "at": 10,
+  "cause": {
+   "observationKey": "aws-sim-membership|t2:membership",
+   "commandId": "t2"
+  },
+  "kind": "observation.applied",
+  "observation": {
+   "source": "aws-sim-membership",
+   "eventId": "t2:membership",
+   "seq": 0,
+   "kind": "fleet.membership",
+   "payload": {
+    "asg": "asg-barracks",
+    "members": [
+     "ec2-1",
+     "ec2-2",
+     "t2:unit"
+    ],
+    "placements": {
+     "t2:unit": "subnet-a-private"
+    }
+   },
+   "linkedJobId": "t2#job0"
+  },
+  "linkedCommandId": "t2",
+  "linkedJobId": "t2#job0"
+ },
+ {
+  "seq": 12,
+  "at": 10,
+  "cause": {
+   "observationKey": "aws-sim-membership|t2:membership",
+   "commandId": "t2"
+  },
+  "kind": "entity.created",
+  "entity": {
+   "id": "t2:unit",
+   "archetype": "ec2-unit",
+   "domain": "aws",
+   "label": "EC2 unit 3",
+   "props": {
+    "service": "Amazon EC2",
+    "resourceType": "Instance",
+    "parentService": "Amazon EC2",
+    "x": 7.3,
+    "y": 4.9,
+    "weight": 1,
+    "az": "a",
+    "subnet": "subnet-a-private",
+    "launchTemplate": "launch-template",
+    "launchedBy": "t2:membership",
+    "rolledOutBy": "aws-sim-membership|t2:membership"
+   },
+   "createdBy": "t2:membership"
+  }
+ },
+ {
+  "seq": 13,
+  "at": 10,
+  "cause": {
+   "observationKey": "aws-sim-membership|t2:membership",
+   "commandId": "t2"
+  },
+  "kind": "edge.added",
+  "edge": {
+   "id": "placed-in:t2:unit>subnet-a-private",
+   "type": "placed-in",
+   "from": "t2:unit",
+   "to": "subnet-a-private"
+  }
+ },
+ {
+  "seq": 14,
+  "at": 10,
+  "cause": {
+   "observationKey": "aws-sim-membership|t2:membership",
+   "commandId": "t2"
+  },
+  "kind": "edge.added",
+  "edge": {
+   "id": "queries:t2:unit>rds-storehouse",
+   "type": "queries",
+   "from": "t2:unit",
+   "to": "rds-storehouse"
+  }
+ },
+ {
+  "seq": 15,
+  "at": 10,
+  "cause": {
+   "observationKey": "aws-sim-membership|t2:membership",
+   "commandId": "t2"
+  },
+  "kind": "edge.added",
+  "edge": {
+   "id": "member-of:t2:unit>asg-barracks",
+   "type": "member-of",
+   "from": "t2:unit",
+   "to": "asg-barracks"
+  }
+ },
+ {
+  "seq": 16,
+  "at": 10,
+  "cause": {
+   "observationKey": "aws-sim-membership|t2:membership",
+   "commandId": "t2"
+  },
+  "kind": "edge.added",
+  "edge": {
+   "id": "routes-to:target-group>t2:unit",
+   "type": "routes-to",
+   "from": "target-group",
+   "to": "t2:unit"
+  }
+ },
+ {
+  "seq": 17,
+  "at": 10,
+  "cause": {
+   "commandId": "t3"
+  },
+  "kind": "command.accepted",
+  "commandId": "t3",
+  "payload": {
+   "args": {},
+   "capability": "advance-simulator",
+   "domain": "aws",
+   "entityIds": []
+  },
+  "canonical": "{\"args\":{},\"capability\":\"advance-simulator\",\"domain\":\"aws\",\"entityIds\":[]}",
+  "actor": "operator",
+  "origin": "system",
+  "outcome": {
+   "state": "requested",
+   "source": "Local simulator"
+  }
+ },
+ {
+  "seq": 18,
+  "at": 10,
+  "cause": {
+   "commandId": "t3"
+  },
+  "kind": "job.submitted",
+  "job": {
+   "jobId": "t3#job0",
+   "commandId": "t3",
+   "adapter": "aws-sim",
+   "operation": "advance",
+   "input": {
+    "observation": {
+     "source": "aws-sim-health",
+     "eventId": "t3:health",
+     "seq": 0,
+     "kind": "target.health",
+     "payload": {
+      "targets": {
+       "t2:unit": "initial"
+      }
+     }
+    }
+   },
+   "state": "requested",
+   "source": "Local simulator",
+   "observationKeys": []
+  }
+ },
+ {
+  "seq": 19,
+  "at": 10,
+  "cause": {
+   "commandId": "t3"
+  },
+  "kind": "job.updated",
+  "jobId": "t3#job0",
+  "state": "confirmed"
+ },
+ {
+  "seq": 20,
+  "at": 10,
+  "cause": {
+   "observationKey": "aws-sim-health|t3:health",
+   "commandId": "t3"
+  },
+  "kind": "observation.applied",
+  "observation": {
+   "source": "aws-sim-health",
+   "eventId": "t3:health",
+   "seq": 0,
+   "kind": "target.health",
+   "payload": {
+    "targets": {
+     "t2:unit": "initial"
+    }
+   },
+   "linkedJobId": "t3#job0"
+  },
+  "linkedCommandId": "t3",
+  "linkedJobId": "t3#job0"
+ },
+ {
+  "seq": 21,
+  "at": 10,
+  "cause": {
+   "observationKey": "aws-sim-health|t3:health",
+   "commandId": "t3"
+  },
+  "kind": "domain",
+  "domain": "aws",
+  "type": "target-health-set",
+  "payload": {
+   "targets": {
+    "t2:unit": "initial"
+   }
+  }
+ },
+ {
+  "seq": 22,
+  "at": 10,
+  "cause": {
+   "commandId": "t4"
+  },
+  "kind": "command.accepted",
+  "commandId": "t4",
+  "payload": {
+   "args": {},
+   "capability": "advance-simulator",
+   "domain": "aws",
+   "entityIds": []
+  },
+  "canonical": "{\"args\":{},\"capability\":\"advance-simulator\",\"domain\":\"aws\",\"entityIds\":[]}",
+  "actor": "operator",
+  "origin": "system",
+  "outcome": {
+   "state": "requested",
+   "source": "Local simulator"
+  }
+ },
+ {
+  "seq": 23,
+  "at": 10,
+  "cause": {
+   "commandId": "t4"
+  },
+  "kind": "job.submitted",
+  "job": {
+   "jobId": "t4#job0",
+   "commandId": "t4",
+   "adapter": "aws-sim",
+   "operation": "advance",
+   "input": {
+    "observation": {
+     "source": "aws-sim-health",
+     "eventId": "t4:health",
+     "seq": 1,
+     "kind": "target.health",
+     "payload": {
+      "targets": {
+       "t2:unit": "healthy"
+      }
+     }
+    }
+   },
+   "state": "requested",
+   "source": "Local simulator",
+   "observationKeys": []
+  }
+ },
+ {
+  "seq": 24,
+  "at": 10,
+  "cause": {
+   "commandId": "t4"
+  },
+  "kind": "job.updated",
+  "jobId": "t4#job0",
+  "state": "confirmed"
+ },
+ {
+  "seq": 25,
+  "at": 10,
+  "cause": {
+   "observationKey": "aws-sim-health|t4:health",
+   "commandId": "t4"
+  },
+  "kind": "observation.applied",
+  "observation": {
+   "source": "aws-sim-health",
+   "eventId": "t4:health",
+   "seq": 1,
+   "kind": "target.health",
+   "payload": {
+    "targets": {
+     "t2:unit": "healthy"
+    }
+   },
+   "linkedJobId": "t4#job0"
+  },
+  "linkedCommandId": "t4",
+  "linkedJobId": "t4#job0"
+ },
+ {
+  "seq": 26,
+  "at": 10,
+  "cause": {
+   "observationKey": "aws-sim-health|t4:health",
+   "commandId": "t4"
+  },
+  "kind": "domain",
+  "domain": "aws",
+  "type": "target-health-set",
+  "payload": {
+   "targets": {
+    "t2:unit": "healthy"
+   }
+  }
+ },
+ {
+  "seq": 27,
+  "at": 10,
+  "cause": {
+   "observationKey": "aws-sim-health|t4:health",
+   "commandId": "t4"
+  },
+  "kind": "job.updated",
+  "jobId": "r1#job0",
+  "state": "confirmed"
+ },
+ {
+  "seq": 28,
+  "at": 10,
+  "cause": {
+   "commandId": "b1"
+  },
+  "kind": "command.accepted",
+  "commandId": "b1",
+  "payload": {
+   "args": {
+    "name": "golden-bucket",
+    "x": 18,
+    "y": 5
+   },
+   "capability": "create-bucket",
+   "domain": "aws",
+   "entityIds": []
+  },
+  "canonical": "{\"args\":{\"name\":\"golden-bucket\",\"x\":18,\"y\":5},\"capability\":\"create-bucket\",\"domain\":\"aws\",\"entityIds\":[]}",
+  "actor": "operator",
+  "origin": "viewport",
+  "outcome": {
+   "state": "requested",
+   "source": "Local simulator"
+  }
+ },
+ {
+  "seq": 29,
+  "at": 10,
+  "cause": {
+   "commandId": "b1"
+  },
+  "kind": "entity.created",
+  "entity": {
+   "id": "b1:bucket",
+   "archetype": "s3-bucket",
+   "domain": "aws",
+   "label": "golden-bucket",
+   "props": {
+    "name": "golden-bucket",
+    "x": 18,
+    "y": 5,
+    "service": "Amazon S3",
+    "resourceType": "Bucket",
+    "parentService": "Amazon S3",
+    "region": "us-east-1",
+    "status": "provisioning",
+    "versioning": "Disabled",
+    "encryption": "SSE-S3",
+    "blockPublicAccess": true
+   },
+   "createdBy": "b1"
+  }
+ },
+ {
+  "seq": 30,
+  "at": 10,
+  "cause": {
+   "commandId": "b1"
+  },
+  "kind": "edge.added",
+  "edge": {
+   "id": "in:b1:bucket>region-us-east-1",
+   "type": "in",
+   "from": "b1:bucket",
+   "to": "region-us-east-1"
+  }
+ },
+ {
+  "seq": 31,
+  "at": 10,
+  "cause": {
+   "commandId": "b1"
+  },
+  "kind": "job.submitted",
+  "job": {
+   "jobId": "b1#job0",
+   "commandId": "b1",
+   "adapter": "aws-sim",
+   "operation": "provisionBucket",
+   "input": {
+    "bucketId": "b1:bucket",
+    "name": "golden-bucket",
+    "observation": {
+     "source": "aws-sim-provision",
+     "eventId": "b1:provisioned",
+     "seq": 0,
+     "kind": "bucket.provisioned",
+     "payload": {
+      "bucketId": "b1:bucket",
+      "name": "golden-bucket"
+     }
+    }
+   },
+   "state": "requested",
+   "source": "Local simulator",
+   "observationKeys": []
+  }
+ },
+ {
+  "seq": 32,
+  "at": 10,
+  "cause": {
+   "commandId": "b1"
+  },
+  "kind": "job.updated",
+  "jobId": "b1#job0",
+  "state": "running"
+ },
+ {
+  "seq": 33,
+  "at": 10,
+  "cause": {
+   "observationKey": "aws-sim-provision|b1:provisioned",
+   "commandId": "b1"
+  },
+  "kind": "observation.applied",
+  "observation": {
+   "source": "aws-sim-provision",
+   "eventId": "b1:provisioned",
+   "seq": 0,
+   "kind": "bucket.provisioned",
+   "payload": {
+    "bucketId": "b1:bucket",
+    "name": "golden-bucket"
+   },
+   "linkedJobId": "b1#job0"
+  },
+  "linkedCommandId": "b1",
+  "linkedJobId": "b1#job0"
+ },
+ {
+  "seq": 34,
+  "at": 10,
+  "cause": {
+   "observationKey": "aws-sim-provision|b1:provisioned",
+   "commandId": "b1"
+  },
+  "kind": "entity.updated",
+  "entityId": "b1:bucket",
+  "props": {
+   "status": "available"
+  }
+ },
+ {
+  "seq": 35,
+  "at": 10,
+  "cause": {
+   "observationKey": "aws-sim-provision|b1:provisioned",
+   "commandId": "b1"
+  },
+  "kind": "job.updated",
+  "jobId": "b1#job0",
+  "state": "confirmed"
+ }
+]

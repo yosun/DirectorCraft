@@ -1,0 +1,395 @@
+{
+ "journal": [
+  {
+   "seq": 0,
+   "at": 1000,
+   "cause": {
+    "commandId": "cmd-1"
+   },
+   "kind": "command.accepted",
+   "commandId": "cmd-1",
+   "payload": {
+    "args": {
+     "anchor": {
+      "x": 0,
+      "y": 0.16666666666666666
+     },
+     "duration": 4
+    },
+    "capability": "move",
+    "domain": "film",
+    "entityIds": [
+     "perf-1",
+     "perf-2",
+     "perf-3"
+    ],
+    "shotTime": 0,
+    "target": {
+     "mark": "B",
+     "type": "stage-point"
+    }
+   },
+   "canonical": "{\"args\":{\"anchor\":{\"x\":0,\"y\":0.16666666666666666},\"duration\":4},\"capability\":\"move\",\"domain\":\"film\",\"entityIds\":[\"perf-1\",\"perf-2\",\"perf-3\"],\"shotTime\":0,\"target\":{\"mark\":\"B\",\"type\":\"stage-point\"}}",
+   "actor": "operator",
+   "outcome": {
+    "state": "confirmed",
+    "source": "Local simulator"
+   }
+  },
+  {
+   "seq": 1,
+   "at": 1000,
+   "cause": {
+    "commandId": "cmd-1"
+   },
+   "kind": "domain",
+   "domain": "film",
+   "type": "cues-set",
+   "payload": {
+    "performerId": "perf-1",
+    "cues": [
+     {
+      "id": "cmd-1:perf-1:start",
+      "time": 0,
+      "x": -2,
+      "y": 1
+     },
+     {
+      "id": "cmd-1:perf-1:end",
+      "time": 4,
+      "x": 6,
+      "y": -3.166667
+     }
+    ],
+    "anchor": {
+     "x": 0,
+     "y": 0.16666666666666666
+    }
+   }
+  },
+  {
+   "seq": 2,
+   "at": 1000,
+   "cause": {
+    "commandId": "cmd-1"
+   },
+   "kind": "domain",
+   "domain": "film",
+   "type": "cues-set",
+   "payload": {
+    "performerId": "perf-2",
+    "cues": [
+     {
+      "id": "cmd-1:perf-2:start",
+      "time": 0,
+      "x": 0,
+      "y": -1.5
+     },
+     {
+      "id": "cmd-1:perf-2:end",
+      "time": 4,
+      "x": 8,
+      "y": -5.666667
+     }
+    ],
+    "anchor": {
+     "x": 0,
+     "y": 0.16666666666666666
+    }
+   }
+  },
+  {
+   "seq": 3,
+   "at": 1000,
+   "cause": {
+    "commandId": "cmd-1"
+   },
+   "kind": "domain",
+   "domain": "film",
+   "type": "cues-set",
+   "payload": {
+    "performerId": "perf-3",
+    "cues": [
+     {
+      "id": "cmd-1:perf-3:start",
+      "time": 0,
+      "x": 2,
+      "y": 1
+     },
+     {
+      "id": "cmd-1:perf-3:end",
+      "time": 4,
+      "x": 10,
+      "y": -3.166667
+     }
+    ],
+    "anchor": {
+     "x": 0,
+     "y": 0.16666666666666666
+    }
+   }
+  },
+  {
+   "seq": 4,
+   "at": 1000,
+   "cause": {
+    "commandId": "cmd-2"
+   },
+   "kind": "command.accepted",
+   "commandId": "cmd-2",
+   "payload": {
+    "args": {},
+    "capability": "place-at-playhead",
+    "domain": "film",
+    "entityIds": [
+     "perf-2"
+    ],
+    "shotTime": 2,
+    "target": {
+     "mark": "C",
+     "type": "stage-point"
+    }
+   },
+   "canonical": "{\"args\":{},\"capability\":\"place-at-playhead\",\"domain\":\"film\",\"entityIds\":[\"perf-2\"],\"shotTime\":2,\"target\":{\"mark\":\"C\",\"type\":\"stage-point\"}}",
+   "actor": "operator",
+   "outcome": {
+    "state": "confirmed",
+    "source": "Local simulator"
+   }
+  },
+  {
+   "seq": 5,
+   "at": 1000,
+   "cause": {
+    "commandId": "cmd-2"
+   },
+   "kind": "domain",
+   "domain": "film",
+   "type": "cues-set",
+   "payload": {
+    "performerId": "perf-2",
+    "cues": [
+     {
+      "id": "cmd-1:perf-2:start",
+      "time": 0,
+      "x": 0,
+      "y": -1.5
+     },
+     {
+      "id": "cmd-2:perf-2:cue",
+      "time": 2,
+      "x": 5,
+      "y": 5
+     },
+     {
+      "id": "cmd-1:perf-2:end",
+      "time": 4,
+      "x": 8,
+      "y": -5.666667
+     }
+    ]
+   }
+  },
+  {
+   "seq": 6,
+   "at": 1000,
+   "cause": {
+    "commandId": "cmd-3"
+   },
+   "kind": "command.accepted",
+   "commandId": "cmd-3",
+   "payload": {
+    "args": {
+     "cueId": "cmd-2:perf-2:cue",
+     "newTime": 3,
+     "performerId": "perf-2",
+     "shotId": "shot-1"
+    },
+    "capability": "retime-cue",
+    "domain": "film",
+    "entityIds": [
+     "perf-2"
+    ]
+   },
+   "canonical": "{\"args\":{\"cueId\":\"cmd-2:perf-2:cue\",\"newTime\":3,\"performerId\":\"perf-2\",\"shotId\":\"shot-1\"},\"capability\":\"retime-cue\",\"domain\":\"film\",\"entityIds\":[\"perf-2\"]}",
+   "actor": "operator",
+   "outcome": {
+    "state": "confirmed",
+    "source": "Local simulator"
+   }
+  },
+  {
+   "seq": 7,
+   "at": 1000,
+   "cause": {
+    "commandId": "cmd-3"
+   },
+   "kind": "domain",
+   "domain": "film",
+   "type": "cues-set",
+   "payload": {
+    "performerId": "perf-2",
+    "cues": [
+     {
+      "id": "cmd-1:perf-2:start",
+      "time": 0,
+      "x": 0,
+      "y": -1.5
+     },
+     {
+      "id": "cmd-2:perf-2:cue",
+      "time": 3,
+      "x": 5,
+      "y": 5
+     },
+     {
+      "id": "cmd-1:perf-2:end",
+      "time": 4,
+      "x": 8,
+      "y": -5.666667
+     }
+    ]
+   }
+  },
+  {
+   "seq": 8,
+   "at": 1000,
+   "cause": {
+    "commandId": "cmd-4"
+   },
+   "kind": "command.accepted",
+   "commandId": "cmd-4",
+   "payload": {
+    "args": {
+     "anchor": {
+      "x": -8,
+      "y": 7
+     },
+     "duration": 2
+    },
+    "capability": "move",
+    "domain": "film",
+    "entityIds": [
+     "perf-4"
+    ],
+    "shotTime": 0,
+    "target": {
+     "mark": "A",
+     "type": "stage-point"
+    }
+   },
+   "canonical": "{\"args\":{\"anchor\":{\"x\":-8,\"y\":7},\"duration\":2},\"capability\":\"move\",\"domain\":\"film\",\"entityIds\":[\"perf-4\"],\"shotTime\":0,\"target\":{\"mark\":\"A\",\"type\":\"stage-point\"}}",
+   "actor": "operator",
+   "outcome": {
+    "state": "confirmed",
+    "source": "Local simulator"
+   }
+  },
+  {
+   "seq": 9,
+   "at": 1000,
+   "cause": {
+    "commandId": "cmd-4"
+   },
+   "kind": "domain",
+   "domain": "film",
+   "type": "cues-set",
+   "payload": {
+    "performerId": "perf-4",
+    "cues": [
+     {
+      "id": "cmd-4:perf-4:start",
+      "time": 0,
+      "x": -8,
+      "y": 7
+     },
+     {
+      "id": "cmd-4:perf-4:end",
+      "time": 2,
+      "x": 0,
+      "y": 0
+     }
+    ],
+    "anchor": {
+     "x": -8,
+     "y": 7
+    }
+   }
+  },
+  {
+   "seq": 10,
+   "at": 1000,
+   "cause": {
+    "commandId": "undo-1"
+   },
+   "kind": "command.undone",
+   "commandId": "undo-1",
+   "targetCommandId": "cmd-4",
+   "actor": "operator"
+  },
+  {
+   "seq": 11,
+   "at": 1000,
+   "cause": {
+    "commandId": "undo-1"
+   },
+   "kind": "domain",
+   "domain": "film",
+   "type": "cues-restored",
+   "payload": {
+    "targetCommandId": "cmd-4"
+   }
+  }
+ ],
+ "perf1to3": {
+  "perf-1": [
+   {
+    "id": "cmd-1:perf-1:start",
+    "time": 0,
+    "x": -2,
+    "y": 1
+   },
+   {
+    "id": "cmd-1:perf-1:end",
+    "time": 4,
+    "x": 6,
+    "y": -3.166667
+   }
+  ],
+  "perf-2": [
+   {
+    "id": "cmd-1:perf-2:start",
+    "time": 0,
+    "x": 0,
+    "y": -1.5
+   },
+   {
+    "id": "cmd-2:perf-2:cue",
+    "time": 3,
+    "x": 5,
+    "y": 5
+   },
+   {
+    "id": "cmd-1:perf-2:end",
+    "time": 4,
+    "x": 8,
+    "y": -5.666667
+   }
+  ],
+  "perf-3": [
+   {
+    "id": "cmd-1:perf-3:start",
+    "time": 0,
+    "x": 2,
+    "y": 1
+   },
+   {
+    "id": "cmd-1:perf-3:end",
+    "time": 4,
+    "x": 10,
+    "y": -3.166667
+   }
+  ]
+ },
+ "duration": 4
+}

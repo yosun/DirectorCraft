@@ -1,0 +1,800 @@
+[
+ {
+  "seq": 0,
+  "at": 1,
+  "kind": "command.rejected",
+  "rejection": {
+   "commandId": "g-reject-before-supply",
+   "code": "prerequisite_failed",
+   "reason": "Supply the fixture documents first",
+   "domain": "crew",
+   "capability": "assign-documents"
+  },
+  "canonical": "{\"args\":{},\"capability\":\"assign-documents\",\"domain\":\"crew\",\"entityIds\":[\"W1\"],\"target\":{\"id\":\"report-objective\",\"type\":\"work-objective\"}}",
+  "actor": "operator"
+ },
+ {
+  "seq": 1,
+  "at": 1,
+  "cause": {
+   "commandId": "g-supply"
+  },
+  "kind": "command.accepted",
+  "commandId": "g-supply",
+  "payload": {
+   "args": {},
+   "capability": "supply-documents",
+   "domain": "crew",
+   "entityIds": []
+  },
+  "canonical": "{\"args\":{},\"capability\":\"supply-documents\",\"domain\":\"crew\",\"entityIds\":[]}",
+  "actor": "operator",
+  "outcome": {
+   "state": "confirmed",
+   "source": "Local simulator"
+  }
+ },
+ {
+  "seq": 2,
+  "at": 1,
+  "cause": {
+   "commandId": "g-supply"
+  },
+  "kind": "domain",
+  "domain": "crew",
+  "type": "documents-supplied",
+  "payload": {
+   "documents": [
+    {
+     "id": "D1",
+     "title": "Harbor inspection memo",
+     "text": "# Harbor inspection memo\nThe east pier was walked at dawn by the safety team.\nKey fact: The Pier 7 crane passed inspection under ticket LANTERN-ORCHID-4471.\nNo follow-up visit is planned this quarter."
+    },
+    {
+     "id": "D2",
+     "title": "Greenhouse climate log",
+     "text": "# Greenhouse climate log\nHumidity held steady through the week.\nKey fact: Greenhouse bay 3 recorded a frost alarm coded COPPER-HERON-9082.\nVents were reopened after the alarm cleared."
+    },
+    {
+     "id": "D3",
+     "title": "Archive migration note",
+     "text": "# Archive migration note\nBoxes were moved to the lower stacks in two trips.\nKey fact: The 1987 ledger boxes were relabelled with shelf tag GLACIER-FERN-3315.\nA scan of each label is attached to the catalogue."
+    },
+    {
+     "id": "D4",
+     "title": "Observatory night report",
+     "text": "# Observatory night report\nSeeing was good until the cloud bank arrived near midnight.\nKey fact: The 40 cm telescope logged a comet pass filed as MARBLE-SPARROW-7764.\nThe dome was closed at 01:10."
+    }
+   ]
+  }
+ },
+ {
+  "seq": 3,
+  "at": 1,
+  "cause": {
+   "commandId": "g-assign"
+  },
+  "kind": "command.accepted",
+  "commandId": "g-assign",
+  "payload": {
+   "args": {},
+   "capability": "assign-documents",
+   "domain": "crew",
+   "entityIds": [
+    "W1",
+    "W2",
+    "W3"
+   ],
+   "target": {
+    "id": "report-objective",
+    "type": "work-objective"
+   }
+  },
+  "canonical": "{\"args\":{},\"capability\":\"assign-documents\",\"domain\":\"crew\",\"entityIds\":[\"W1\",\"W2\",\"W3\"],\"target\":{\"id\":\"report-objective\",\"type\":\"work-objective\"}}",
+  "actor": "operator",
+  "outcome": {
+   "state": "confirmed",
+   "source": "Local simulator"
+  }
+ },
+ {
+  "seq": 4,
+  "at": 1,
+  "cause": {
+   "commandId": "g-assign"
+  },
+  "kind": "domain",
+  "domain": "crew",
+  "type": "assignments-added",
+  "payload": {
+   "assignments": [
+    {
+     "id": "g-assign:assignment:W1",
+     "workerId": "W1",
+     "documentId": "D1",
+     "objectiveId": "report-objective",
+     "createdBy": "g-assign",
+     "status": "queued"
+    },
+    {
+     "id": "g-assign:assignment:W2",
+     "workerId": "W2",
+     "documentId": "D2",
+     "objectiveId": "report-objective",
+     "createdBy": "g-assign",
+     "status": "queued"
+    },
+    {
+     "id": "g-assign:assignment:W3",
+     "workerId": "W3",
+     "documentId": "D3",
+     "objectiveId": "report-objective",
+     "createdBy": "g-assign",
+     "status": "queued"
+    }
+   ]
+  }
+ },
+ {
+  "seq": 5,
+  "at": 1,
+  "kind": "command.rejected",
+  "rejection": {
+   "commandId": "g-reject-busy",
+   "code": "ineligible",
+   "reason": "W1 already has queued work (D1); reassign it instead",
+   "domain": "crew",
+   "capability": "assign-documents"
+  },
+  "canonical": "{\"args\":{},\"capability\":\"assign-documents\",\"domain\":\"crew\",\"entityIds\":[\"W1\",\"W4\"],\"target\":{\"id\":\"report-objective\",\"type\":\"work-objective\"}}",
+  "actor": "operator"
+ },
+ {
+  "seq": 6,
+  "at": 1,
+  "cause": {
+   "commandId": "g-reassign"
+  },
+  "kind": "command.accepted",
+  "commandId": "g-reassign",
+  "payload": {
+   "args": {
+    "assignmentId": "g-assign:assignment:W2",
+    "documentId": "D4"
+   },
+   "capability": "reassign-assignment",
+   "domain": "crew",
+   "entityIds": []
+  },
+  "canonical": "{\"args\":{\"assignmentId\":\"g-assign:assignment:W2\",\"documentId\":\"D4\"},\"capability\":\"reassign-assignment\",\"domain\":\"crew\",\"entityIds\":[]}",
+  "actor": "operator",
+  "outcome": {
+   "state": "confirmed",
+   "source": "Operator edit"
+  }
+ },
+ {
+  "seq": 7,
+  "at": 1,
+  "cause": {
+   "commandId": "g-reassign"
+  },
+  "kind": "domain",
+  "domain": "crew",
+  "type": "assignments-added",
+  "payload": {
+   "assignments": [
+    {
+     "id": "g-reassign:assignment",
+     "workerId": "W2",
+     "documentId": "D4",
+     "objectiveId": "report-objective",
+     "createdBy": "g-reassign",
+     "status": "queued"
+    }
+   ]
+  }
+ },
+ {
+  "seq": 8,
+  "at": 1,
+  "cause": {
+   "commandId": "g-reassign"
+  },
+  "kind": "domain",
+  "domain": "crew",
+  "type": "assignment-superseded",
+  "payload": {
+   "assignmentId": "g-assign:assignment:W2",
+   "supersededBy": "g-reassign:assignment"
+  }
+ },
+ {
+  "seq": 9,
+  "at": 1,
+  "cause": {
+   "commandId": "g-reassign-2"
+  },
+  "kind": "command.accepted",
+  "commandId": "g-reassign-2",
+  "payload": {
+   "args": {
+    "assignmentId": "g-assign:assignment:W3",
+    "documentId": "D1"
+   },
+   "capability": "reassign-assignment",
+   "domain": "crew",
+   "entityIds": []
+  },
+  "canonical": "{\"args\":{\"assignmentId\":\"g-assign:assignment:W3\",\"documentId\":\"D1\"},\"capability\":\"reassign-assignment\",\"domain\":\"crew\",\"entityIds\":[]}",
+  "actor": "operator",
+  "outcome": {
+   "state": "confirmed",
+   "source": "Operator edit"
+  }
+ },
+ {
+  "seq": 10,
+  "at": 1,
+  "cause": {
+   "commandId": "g-reassign-2"
+  },
+  "kind": "domain",
+  "domain": "crew",
+  "type": "assignments-added",
+  "payload": {
+   "assignments": [
+    {
+     "id": "g-reassign-2:assignment",
+     "workerId": "W3",
+     "documentId": "D1",
+     "objectiveId": "report-objective",
+     "createdBy": "g-reassign-2",
+     "status": "queued"
+    }
+   ]
+  }
+ },
+ {
+  "seq": 11,
+  "at": 1,
+  "cause": {
+   "commandId": "g-reassign-2"
+  },
+  "kind": "domain",
+  "domain": "crew",
+  "type": "assignment-superseded",
+  "payload": {
+   "assignmentId": "g-assign:assignment:W3",
+   "supersededBy": "g-reassign-2:assignment"
+  }
+ },
+ {
+  "seq": 12,
+  "at": 1,
+  "cause": {
+   "commandId": "g-undo"
+  },
+  "kind": "command.undone",
+  "commandId": "g-undo",
+  "targetCommandId": "g-reassign-2",
+  "actor": "operator"
+ },
+ {
+  "seq": 13,
+  "at": 1,
+  "cause": {
+   "commandId": "g-undo"
+  },
+  "kind": "domain",
+  "domain": "crew",
+  "type": "assignment-reinstated",
+  "payload": {
+   "assignmentId": "g-assign:assignment:W3",
+   "withdrawId": "g-reassign-2:assignment"
+  }
+ },
+ {
+  "seq": 14,
+  "at": 1,
+  "cause": {
+   "commandId": "g-run-live"
+  },
+  "kind": "command.accepted",
+  "commandId": "g-run-live",
+  "payload": {
+   "args": {
+    "backend": "live-kiro"
+   },
+   "capability": "run-queue",
+   "domain": "crew",
+   "entityIds": []
+  },
+  "canonical": "{\"args\":{\"backend\":\"live-kiro\"},\"capability\":\"run-queue\",\"domain\":\"crew\",\"entityIds\":[]}",
+  "actor": "operator",
+  "outcome": {
+   "state": "requested",
+   "source": "Live Kiro: not verified"
+  }
+ },
+ {
+  "seq": 15,
+  "at": 1,
+  "cause": {
+   "commandId": "g-run-live"
+  },
+  "kind": "domain",
+  "domain": "crew",
+  "type": "queue-run",
+  "payload": {
+   "runs": [
+    {
+     "assignmentId": "g-assign:assignment:W1",
+     "jobId": "g-run-live#job0"
+    },
+    {
+     "assignmentId": "g-assign:assignment:W3",
+     "jobId": "g-run-live#job1"
+    },
+    {
+     "assignmentId": "g-reassign:assignment",
+     "jobId": "g-run-live#job2"
+    }
+   ]
+  }
+ },
+ {
+  "seq": 16,
+  "at": 1,
+  "cause": {
+   "commandId": "g-run-live"
+  },
+  "kind": "job.submitted",
+  "job": {
+   "jobId": "g-run-live#job0",
+   "commandId": "g-run-live",
+   "adapter": "crew-live",
+   "operation": "process-document",
+   "input": {
+    "backend": "live-kiro",
+    "assignmentId": "g-assign:assignment:W1",
+    "workerId": "W1",
+    "documentId": "D1",
+    "document": {
+     "id": "D1",
+     "title": "Harbor inspection memo",
+     "text": "# Harbor inspection memo\nThe east pier was walked at dawn by the safety team.\nKey fact: The Pier 7 crane passed inspection under ticket LANTERN-ORCHID-4471.\nNo follow-up visit is planned this quarter."
+    },
+    "seq": 1
+   },
+   "state": "requested",
+   "source": "Live Kiro: not verified",
+   "observationKeys": []
+  }
+ },
+ {
+  "seq": 17,
+  "at": 1,
+  "cause": {
+   "commandId": "g-run-live"
+  },
+  "kind": "job.submitted",
+  "job": {
+   "jobId": "g-run-live#job1",
+   "commandId": "g-run-live",
+   "adapter": "crew-live",
+   "operation": "process-document",
+   "input": {
+    "backend": "live-kiro",
+    "assignmentId": "g-assign:assignment:W3",
+    "workerId": "W3",
+    "documentId": "D3",
+    "document": {
+     "id": "D3",
+     "title": "Archive migration note",
+     "text": "# Archive migration note\nBoxes were moved to the lower stacks in two trips.\nKey fact: The 1987 ledger boxes were relabelled with shelf tag GLACIER-FERN-3315.\nA scan of each label is attached to the catalogue."
+    },
+    "seq": 2
+   },
+   "state": "requested",
+   "source": "Live Kiro: not verified",
+   "observationKeys": []
+  }
+ },
+ {
+  "seq": 18,
+  "at": 1,
+  "cause": {
+   "commandId": "g-run-live"
+  },
+  "kind": "job.submitted",
+  "job": {
+   "jobId": "g-run-live#job2",
+   "commandId": "g-run-live",
+   "adapter": "crew-live",
+   "operation": "process-document",
+   "input": {
+    "backend": "live-kiro",
+    "assignmentId": "g-reassign:assignment",
+    "workerId": "W2",
+    "documentId": "D4",
+    "document": {
+     "id": "D4",
+     "title": "Observatory night report",
+     "text": "# Observatory night report\nSeeing was good until the cloud bank arrived near midnight.\nKey fact: The 40 cm telescope logged a comet pass filed as MARBLE-SPARROW-7764.\nThe dome was closed at 01:10."
+    },
+    "seq": 3
+   },
+   "state": "requested",
+   "source": "Live Kiro: not verified",
+   "observationKeys": []
+  }
+ },
+ {
+  "seq": 19,
+  "at": 1,
+  "cause": {
+   "commandId": "g-run-live"
+  },
+  "kind": "job.updated",
+  "jobId": "g-run-live#job0",
+  "state": "unresolved",
+  "reason": "Live Kiro: not verified: Live Kiro gateway is not verified in this build; no call was made. Use Local simulator."
+ },
+ {
+  "seq": 20,
+  "at": 1,
+  "cause": {
+   "commandId": "g-run-live"
+  },
+  "kind": "job.updated",
+  "jobId": "g-run-live#job1",
+  "state": "unresolved",
+  "reason": "Live Kiro: not verified: Live Kiro gateway is not verified in this build; no call was made. Use Local simulator."
+ },
+ {
+  "seq": 21,
+  "at": 1,
+  "cause": {
+   "commandId": "g-run-live"
+  },
+  "kind": "job.updated",
+  "jobId": "g-run-live#job2",
+  "state": "unresolved",
+  "reason": "Live Kiro: not verified: Live Kiro gateway is not verified in this build; no call was made. Use Local simulator."
+ },
+ {
+  "seq": 22,
+  "at": 1,
+  "cause": {
+   "commandId": "g-run"
+  },
+  "kind": "command.accepted",
+  "commandId": "g-run",
+  "payload": {
+   "args": {
+    "backend": "local-simulator"
+   },
+   "capability": "run-queue",
+   "domain": "crew",
+   "entityIds": []
+  },
+  "canonical": "{\"args\":{\"backend\":\"local-simulator\"},\"capability\":\"run-queue\",\"domain\":\"crew\",\"entityIds\":[]}",
+  "actor": "operator",
+  "outcome": {
+   "state": "requested",
+   "source": "Local simulator"
+  }
+ },
+ {
+  "seq": 23,
+  "at": 1,
+  "cause": {
+   "commandId": "g-run"
+  },
+  "kind": "domain",
+  "domain": "crew",
+  "type": "queue-run",
+  "payload": {
+   "runs": [
+    {
+     "assignmentId": "g-assign:assignment:W1",
+     "jobId": "g-run#job0"
+    },
+    {
+     "assignmentId": "g-assign:assignment:W3",
+     "jobId": "g-run#job1"
+    },
+    {
+     "assignmentId": "g-reassign:assignment",
+     "jobId": "g-run#job2"
+    }
+   ]
+  }
+ },
+ {
+  "seq": 24,
+  "at": 1,
+  "cause": {
+   "commandId": "g-run"
+  },
+  "kind": "job.submitted",
+  "job": {
+   "jobId": "g-run#job0",
+   "commandId": "g-run",
+   "adapter": "crew-sim",
+   "operation": "process-document",
+   "input": {
+    "backend": "local-simulator",
+    "assignmentId": "g-assign:assignment:W1",
+    "workerId": "W1",
+    "documentId": "D1",
+    "document": {
+     "id": "D1",
+     "title": "Harbor inspection memo",
+     "text": "# Harbor inspection memo\nThe east pier was walked at dawn by the safety team.\nKey fact: The Pier 7 crane passed inspection under ticket LANTERN-ORCHID-4471.\nNo follow-up visit is planned this quarter."
+    },
+    "seq": 1
+   },
+   "state": "requested",
+   "source": "Local simulator",
+   "observationKeys": []
+  }
+ },
+ {
+  "seq": 25,
+  "at": 1,
+  "cause": {
+   "commandId": "g-run"
+  },
+  "kind": "job.submitted",
+  "job": {
+   "jobId": "g-run#job1",
+   "commandId": "g-run",
+   "adapter": "crew-sim",
+   "operation": "process-document",
+   "input": {
+    "backend": "local-simulator",
+    "assignmentId": "g-assign:assignment:W3",
+    "workerId": "W3",
+    "documentId": "D3",
+    "document": {
+     "id": "D3",
+     "title": "Archive migration note",
+     "text": "# Archive migration note\nBoxes were moved to the lower stacks in two trips.\nKey fact: The 1987 ledger boxes were relabelled with shelf tag GLACIER-FERN-3315.\nA scan of each label is attached to the catalogue."
+    },
+    "seq": 2
+   },
+   "state": "requested",
+   "source": "Local simulator",
+   "observationKeys": []
+  }
+ },
+ {
+  "seq": 26,
+  "at": 1,
+  "cause": {
+   "commandId": "g-run"
+  },
+  "kind": "job.submitted",
+  "job": {
+   "jobId": "g-run#job2",
+   "commandId": "g-run",
+   "adapter": "crew-sim",
+   "operation": "process-document",
+   "input": {
+    "backend": "local-simulator",
+    "assignmentId": "g-reassign:assignment",
+    "workerId": "W2",
+    "documentId": "D4",
+    "document": {
+     "id": "D4",
+     "title": "Observatory night report",
+     "text": "# Observatory night report\nSeeing was good until the cloud bank arrived near midnight.\nKey fact: The 40 cm telescope logged a comet pass filed as MARBLE-SPARROW-7764.\nThe dome was closed at 01:10."
+    },
+    "seq": 3
+   },
+   "state": "requested",
+   "source": "Local simulator",
+   "observationKeys": []
+  }
+ },
+ {
+  "seq": 27,
+  "at": 1,
+  "cause": {
+   "commandId": "g-run"
+  },
+  "kind": "job.updated",
+  "jobId": "g-run#job0",
+  "state": "running"
+ },
+ {
+  "seq": 28,
+  "at": 1,
+  "cause": {
+   "observationKey": "crew-sim|g-run#job0:result",
+   "commandId": "g-run"
+  },
+  "kind": "observation.applied",
+  "observation": {
+   "source": "crew-sim",
+   "eventId": "g-run#job0:result",
+   "seq": 1,
+   "kind": "crew.result",
+   "payload": {
+    "assignmentId": "g-assign:assignment:W1",
+    "workerId": "W1",
+    "documentId": "D1",
+    "title": "Harbor inspection memo",
+    "detail": "Key fact: The Pier 7 crane passed inspection under ticket LANTERN-ORCHID-4471.",
+    "sourceLabel": "Local simulator"
+   },
+   "linkedJobId": "g-run#job0"
+  },
+  "linkedCommandId": "g-run",
+  "linkedJobId": "g-run#job0"
+ },
+ {
+  "seq": 29,
+  "at": 1,
+  "cause": {
+   "observationKey": "crew-sim|g-run#job0:result",
+   "commandId": "g-run"
+  },
+  "kind": "domain",
+  "domain": "crew",
+  "type": "result-recorded",
+  "payload": {
+   "assignmentId": "g-assign:assignment:W1",
+   "workerId": "W1",
+   "documentId": "D1",
+   "title": "Harbor inspection memo",
+   "detail": "Key fact: The Pier 7 crane passed inspection under ticket LANTERN-ORCHID-4471.",
+   "sourceLabel": "Local simulator"
+  }
+ },
+ {
+  "seq": 30,
+  "at": 1,
+  "cause": {
+   "observationKey": "crew-sim|g-run#job0:result",
+   "commandId": "g-run"
+  },
+  "kind": "job.updated",
+  "jobId": "g-run#job0",
+  "state": "confirmed"
+ },
+ {
+  "seq": 31,
+  "at": 1,
+  "cause": {
+   "commandId": "g-run"
+  },
+  "kind": "job.updated",
+  "jobId": "g-run#job1",
+  "state": "running"
+ },
+ {
+  "seq": 32,
+  "at": 1,
+  "cause": {
+   "observationKey": "crew-sim|g-run#job1:result",
+   "commandId": "g-run"
+  },
+  "kind": "observation.applied",
+  "observation": {
+   "source": "crew-sim",
+   "eventId": "g-run#job1:result",
+   "seq": 2,
+   "kind": "crew.result",
+   "payload": {
+    "assignmentId": "g-assign:assignment:W3",
+    "workerId": "W3",
+    "documentId": "D3",
+    "title": "Archive migration note",
+    "detail": "Key fact: The 1987 ledger boxes were relabelled with shelf tag GLACIER-FERN-3315.",
+    "sourceLabel": "Local simulator"
+   },
+   "linkedJobId": "g-run#job1"
+  },
+  "linkedCommandId": "g-run",
+  "linkedJobId": "g-run#job1"
+ },
+ {
+  "seq": 33,
+  "at": 1,
+  "cause": {
+   "observationKey": "crew-sim|g-run#job1:result",
+   "commandId": "g-run"
+  },
+  "kind": "domain",
+  "domain": "crew",
+  "type": "result-recorded",
+  "payload": {
+   "assignmentId": "g-assign:assignment:W3",
+   "workerId": "W3",
+   "documentId": "D3",
+   "title": "Archive migration note",
+   "detail": "Key fact: The 1987 ledger boxes were relabelled with shelf tag GLACIER-FERN-3315.",
+   "sourceLabel": "Local simulator"
+  }
+ },
+ {
+  "seq": 34,
+  "at": 1,
+  "cause": {
+   "observationKey": "crew-sim|g-run#job1:result",
+   "commandId": "g-run"
+  },
+  "kind": "job.updated",
+  "jobId": "g-run#job1",
+  "state": "confirmed"
+ },
+ {
+  "seq": 35,
+  "at": 1,
+  "cause": {
+   "commandId": "g-run"
+  },
+  "kind": "job.updated",
+  "jobId": "g-run#job2",
+  "state": "running"
+ },
+ {
+  "seq": 36,
+  "at": 1,
+  "cause": {
+   "observationKey": "crew-sim|g-run#job2:result",
+   "commandId": "g-run"
+  },
+  "kind": "observation.applied",
+  "observation": {
+   "source": "crew-sim",
+   "eventId": "g-run#job2:result",
+   "seq": 3,
+   "kind": "crew.result",
+   "payload": {
+    "assignmentId": "g-reassign:assignment",
+    "workerId": "W2",
+    "documentId": "D4",
+    "title": "Observatory night report",
+    "detail": "Key fact: The 40 cm telescope logged a comet pass filed as MARBLE-SPARROW-7764.",
+    "sourceLabel": "Local simulator"
+   },
+   "linkedJobId": "g-run#job2"
+  },
+  "linkedCommandId": "g-run",
+  "linkedJobId": "g-run#job2"
+ },
+ {
+  "seq": 37,
+  "at": 1,
+  "cause": {
+   "observationKey": "crew-sim|g-run#job2:result",
+   "commandId": "g-run"
+  },
+  "kind": "domain",
+  "domain": "crew",
+  "type": "result-recorded",
+  "payload": {
+   "assignmentId": "g-reassign:assignment",
+   "workerId": "W2",
+   "documentId": "D4",
+   "title": "Observatory night report",
+   "detail": "Key fact: The 40 cm telescope logged a comet pass filed as MARBLE-SPARROW-7764.",
+   "sourceLabel": "Local simulator"
+  }
+ },
+ {
+  "seq": 38,
+  "at": 1,
+  "cause": {
+   "observationKey": "crew-sim|g-run#job2:result",
+   "commandId": "g-run"
+  },
+  "kind": "job.updated",
+  "jobId": "g-run#job2",
+  "state": "confirmed"
+ }
+]

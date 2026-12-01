@@ -1,0 +1,41 @@
+{
+  "name": "directorcraft",
+  "private": true,
+  "license": "MIT",
+  "version": "0.0.0",
+  "type": "module",
+  "packageManager": "pnpm@10.24.0",
+  "engines": { "node": ">=22", "pnpm": ">=10" },
+  "scripts": {
+    "install:frozen": "pnpm install --frozen-lockfile --offline",
+    "check:imports": "node scripts/check-imports.mjs",
+    "check:no-driving": "node scripts/check-no-driving.mjs",
+    "check:bundle": "pnpm --filter @directorcraft/host run check:bundle",
+    "typecheck": "pnpm check:imports && pnpm -r --workspace-concurrency=1 run typecheck",
+    "test": "pnpm check:imports && pnpm check:no-driving && vitest run",
+    "build": "pnpm --filter @directorcraft/host run build",
+    "e2e": "pnpm --filter @directorcraft/e2e run e2e",
+    "e2e:prod": "pnpm --filter @directorcraft/e2e run e2e:prod",
+    "e2e:perf": "pnpm --filter @directorcraft/e2e run e2e:perf",
+    "e2e:perf:prod": "pnpm --filter @directorcraft/e2e run e2e:perf:prod",
+    "dev": "pnpm --filter @directorcraft/host run dev",
+    "deploy": "node infra/deploy/deploy.mjs deploy",
+    "infra:diff": "node infra/deploy/deploy.mjs diff",
+    "infra:synth": "node infra/deploy/deploy.mjs synth",
+    "verify:live": "node infra/deploy/deploy.mjs verify"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "@testing-library/react": "^16.3.3",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.187.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "fast-check": "^4.11.0",
+    "jsdom": "^31.0.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
+  }
+}

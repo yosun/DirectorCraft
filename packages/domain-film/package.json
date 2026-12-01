@@ -1,0 +1,9 @@
+{
+  "name": "@directorcraft/domain-film",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": { "typecheck": "tsc --noEmit -p tsconfig.json" },
+  "dependencies": { "@directorcraft/core": "workspace:*", "@directorcraft/surface": "workspace:*", "@react-three/drei": "^10.7.9", "@react-three/fiber": "^9.8.2", "react": "^19.3.1", "react-dom": "^19.3.1", "three": "^0.187.0", "zod": "^4.6.7" }
+}

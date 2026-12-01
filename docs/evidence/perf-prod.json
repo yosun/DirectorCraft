@@ -1,0 +1,87 @@
+{
+  "mode": "production build (vite preview)",
+  "chromium": "headless, swiftshader WebGL",
+  "firstInteractionFilmCraft": {
+    "runsMs": [
+      5207,
+      1672,
+      1654,
+      1996,
+      1825
+    ],
+    "medianMs": 1825,
+    "budgetMs": 2500
+  },
+  "firstInteractionCrewCraft": {
+    "runsMs": [
+      429,
+      290,
+      290,
+      335,
+      275
+    ],
+    "medianMs": 290,
+    "budgetMs": 2500
+  },
+  "firstInteractionAWSCraft": {
+    "runsMs": [
+      343,
+      438,
+      424,
+      485,
+      399
+    ],
+    "medianMs": 424,
+    "budgetMs": 2500
+  },
+  "awsPanZoom": {
+    "raster": "chromium default headless (CPU)",
+    "frames": 169,
+    "meanMs": 16.67,
+    "fps": 60,
+    "p50Ms": 16.7,
+    "p95Ms": 16.8,
+    "maxMs": 16.8,
+    "budgetFps": 60
+  },
+  "awsPanZoomSwiftshader": {
+    "raster": "--use-angle=swiftshader (suite default flags)",
+    "frames": 111,
+    "meanMs": 50.9,
+    "fps": 19.6,
+    "p50Ms": 50,
+    "p95Ms": 116.6,
+    "maxMs": 283.4,
+    "budgetFps": 60
+  },
+  "firstInteractionColdBrowserFilmCraft": {
+    "runsMs": [
+      4126,
+      4702,
+      4797
+    ],
+    "medianMs": 4702,
+    "budgetMs": 2500,
+    "asserted": false
+  },
+  "firstInteractionColdBrowserCrewCraft": {
+    "runsMs": [
+      706,
+      552,
+      552
+    ],
+    "medianMs": 552,
+    "budgetMs": 2500,
+    "asserted": false
+  },
+  "firstInteractionColdBrowserAWSCraft": {
+    "runsMs": [
+      626,
+      729,
+      603
+    ],
+    "medianMs": 626,
+    "budgetMs": 2500,
+    "asserted": false
+  }
+}

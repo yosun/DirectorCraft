@@ -1,0 +1,5 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "types": ["node", "vite/client"] },
+  "include": ["src", "vite.config.ts", "playwright.s6a.config.ts", "e2e-s6a"]
+}

@@ -1,0 +1,25 @@
+{
+  "stackName": "DirectorCraftWeb",
+  "region": "us-east-2",
+  "awsProfile": "",
+  "expectedAccountId": "REDACTED",
+  "siteBuildDir": "apps/host/dist",
+  "cloudFront": {
+    "htmlEdgeTtlSeconds": 300,
+    "hashedAssetsTtlSeconds": 31536000
+  },
+  "cacheControl": {
+    "html": "public, max-age=0, s-maxage=300, must-revalidate",
+    "hashedAssets": "public, max-age=31536000, immutable",
+    "otherStatic": "public, max-age=0, must-revalidate"
+  },
+  "securityHeaders": {
+    "contentSecurityPolicy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' blob:; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests",
+    "strictTransportSecurityMaxAgeSeconds": 31536000,
+    "referrerPolicy": "strict-origin-when-cross-origin",
+    "frameOptions": "DENY",
+    "permissionsPolicy": "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
+    "crossOriginOpenerPolicy": "same-origin",
+    "crossOriginResourcePolicy": "same-origin"
+  }
+}

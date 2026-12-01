@@ -1,0 +1,348 @@
+/* RTS panels. Colours come from theme variables only (--dc-*); nothing here names a colour. */
+.rts-panel {
+  box-sizing: border-box;
+  color: var(--dc-text);
+  background: var(--dc-panel);
+  border: 1px solid var(--dc-panel-edge);
+  border-radius: var(--dc-radius, 2px);
+  padding: 6px 8px;
+  font: 13px/1.35 var(--dc-font, system-ui, sans-serif);
+}
+.rts-panel h3,
+.rts-panel h4 {
+  margin: 0 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.rts-dim {
+  color: var(--dc-text-dim);
+}
+.rts-empty {
+  margin: 0;
+  color: var(--dc-text-dim);
+}
+.rts-panel button {
+  font: inherit;
+  color: var(--dc-text);
+  background: var(--dc-panel-hi, var(--dc-panel));
+  border: 1px solid var(--dc-panel-edge);
+  border-radius: var(--dc-radius, 2px);
+  padding: 2px 8px;
+  min-height: 24px;
+  cursor: pointer;
+}
+.rts-panel button:hover {
+  border-color: var(--dc-accent);
+}
+.rts-panel button[aria-pressed='true'],
+.rts-panel button[aria-checked='true'] {
+  border-color: var(--dc-accent);
+  background: color-mix(in srgb, var(--dc-accent) 22%, var(--dc-panel));
+}
+.rts-panel button[aria-disabled='true'] {
+  color: var(--dc-text-dim);
+  cursor: not-allowed;
+}
+.rts-panel :focus-visible,
+.rts-gameover :focus-visible {
+  outline: 2px solid var(--dc-accent);
+  outline-offset: 2px;
+}
+.rts-panel ul,
+.rts-panel ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* resource bar */
+.rts-resource-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  align-items: baseline;
+}
+.rts-resource-bar ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+.rts-amount {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.rts-supply[data-blocked='true'] {
+  color: var(--dc-bad);
+  font-weight: 600;
+}
+
+/* bars */
+.rts-bar {
+  position: relative;
+  height: 8px;
+  background: color-mix(in srgb, var(--dc-text) 14%, var(--dc-panel));
+  border: 1px solid var(--dc-panel-edge);
+}
+.rts-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--dc-ok);
+}
+.rts-bar[data-level='warn'] > span {
+  background: var(--dc-warn);
+}
+.rts-bar[data-level='bad'] > span {
+  background: var(--dc-bad);
+}
+.rts-bar[data-kind='progress'] > span,
+.rts-bar[data-kind='energy'] > span {
+  background: var(--dc-accent);
+}
+.rts-bar[data-kind='shield'] > span {
+  background: var(--dc-text-dim);
+}
+
+/* selection */
+.rts-vital {
+  display: grid;
+  grid-template-columns: 64px 1fr auto;
+  gap: 6px;
+  align-items: center;
+  margin: 2px 0;
+}
+.rts-stats {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 1px 8px;
+  margin: 4px 0;
+}
+.rts-stats dt {
+  color: var(--dc-text-dim);
+}
+.rts-stats dd {
+  margin: 0;
+}
+.rts-groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 4px 0;
+}
+.rts-wire-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+  gap: 3px;
+}
+.rts-wire {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 40px;
+  padding: 2px 3px !important;
+  text-align: left;
+  overflow: hidden;
+}
+.rts-wire[data-subgroup='active'] {
+  border-color: var(--dc-select) !important;
+  box-shadow: inset 0 0 0 1px var(--dc-select);
+}
+.rts-wire[data-relation='enemy'] {
+  border-color: var(--dc-bad);
+}
+.rts-wire .rts-wire-name {
+  font-size: 11px;
+  line-height: 1.1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rts-more {
+  margin: 4px 0 0;
+  color: var(--dc-text-dim);
+}
+
+/* production and research */
+.rts-queue-item {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 8px;
+  align-items: center;
+  padding: 3px 0;
+  border-bottom: 1px solid var(--dc-panel-edge);
+}
+.rts-queue-item[data-active='true'] .rts-queue-name {
+  font-weight: 600;
+}
+.rts-queue-item .rts-bar {
+  grid-column: 1 / -1;
+}
+.rts-rally {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 6px;
+}
+.rts-option {
+  padding: 4px 0;
+  border-bottom: 1px solid var(--dc-panel-edge);
+}
+.rts-option[data-status='done'] .rts-option-name {
+  color: var(--dc-text-dim);
+}
+.rts-badge {
+  margin-left: 6px;
+  font-size: 11px;
+  border: 1px solid var(--dc-panel-edge);
+  padding: 0 4px;
+}
+.rts-badge[data-status='available'] {
+  color: var(--dc-ok);
+}
+.rts-badge[data-status='locked'],
+.rts-badge[data-status='unaffordable'] {
+  color: var(--dc-warn);
+}
+
+/* alerts */
+.rts-alerts ul {
+  max-height: 140px;
+  overflow: auto;
+}
+.rts-alert {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  padding: 2px 0;
+}
+.rts-alert[data-severity='danger'] .rts-alert-text {
+  color: var(--dc-bad);
+}
+.rts-alert[data-severity='good'] .rts-alert-text {
+  color: var(--dc-ok);
+}
+.rts-alert time {
+  color: var(--dc-text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+/* controls */
+.rts-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.rts-controls [role='radiogroup'] {
+  display: flex;
+  gap: 3px;
+}
+.rts-clock {
+  font-variant-numeric: tabular-nums;
+}
+
+/* minimap frame */
+.rts-minimap-frame canvas {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  border: 1px solid var(--dc-panel-edge);
+  cursor: pointer;
+}
+.rts-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  margin-top: 4px;
+  color: var(--dc-text-dim);
+  font-size: 11px;
+}
+.rts-swatch {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 4px;
+  border: 1px solid var(--dc-panel-edge);
+}
+
+/* game over */
+.rts-gameover {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--dc-bg) 78%, transparent);
+}
+.rts-gameover-card {
+  box-sizing: border-box;
+  min-width: 280px;
+  max-width: min(480px, 92%);
+  padding: 16px 20px;
+  color: var(--dc-text);
+  background: var(--dc-panel);
+  border: 2px solid var(--dc-panel-edge);
+  border-radius: var(--dc-radius, 2px);
+  font: 14px/1.4 var(--dc-font, system-ui, sans-serif);
+}
+/* Inside the surface's overlay panel (a fixed, scrolling box) the full-window wrapper would shrink to the panel's own height and clip the card (F-01):
+   take it out of the absolute layout so the card sits in the panel's normal flow, and let the panel be the card's frame. */
+.dc-overlay > .rts-gameover {
+  position: static;
+  display: block;
+  background: none;
+}
+.dc-overlay .rts-gameover-card {
+  min-width: 0;
+  max-width: none;
+  padding: 4px 0 0;
+  border: none;
+  background: none;
+}
+.rts-gameover-card[data-outcome='victory'] {
+  border-color: var(--dc-ok);
+}
+.rts-gameover-card[data-outcome='defeat'] {
+  border-color: var(--dc-bad);
+}
+.dc-overlay .rts-gameover-card[data-outcome='victory'],
+.dc-overlay .rts-gameover-card[data-outcome='defeat'] {
+  border-top: 3px solid var(--dc-ok);
+  padding-top: 8px;
+}
+.dc-overlay .rts-gameover-card[data-outcome='defeat'] {
+  border-top-color: var(--dc-bad);
+}
+.rts-gameover-card h2 {
+  margin: 0 0 6px;
+  font-size: 22px;
+}
+.rts-gameover-card table {
+  width: 100%;
+  margin: 10px 0;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.rts-gameover-card th,
+.rts-gameover-card td {
+  padding: 2px 6px;
+  text-align: left;
+  border-bottom: 1px solid var(--dc-panel-edge);
+}
+.rts-gameover-card button {
+  font: inherit;
+  color: var(--dc-text);
+  background: var(--dc-panel-hi, var(--dc-panel));
+  border: 1px solid var(--dc-accent);
+  border-radius: var(--dc-radius, 2px);
+  padding: 4px 14px;
+  margin-right: 8px;
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rts-panel *,
+  .rts-gameover * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

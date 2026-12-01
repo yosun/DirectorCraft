@@ -1,0 +1,175 @@
+{
+ "cues": {
+  "perf-1": [
+   {
+    "id": "cmd-1:perf-1:start",
+    "time": 0,
+    "x": -2,
+    "y": 1
+   },
+   {
+    "id": "cmd-1:perf-1:end",
+    "time": 4,
+    "x": 6,
+    "y": -3.166667
+   }
+  ],
+  "perf-2": [
+   {
+    "id": "cmd-1:perf-2:start",
+    "time": 0,
+    "x": 0,
+    "y": -1.5
+   },
+   {
+    "id": "cmd-2:perf-2:cue",
+    "time": 3,
+    "x": 5,
+    "y": 5
+   },
+   {
+    "id": "cmd-1:perf-2:end",
+    "time": 4,
+    "x": 8,
+    "y": -5.666667
+   }
+  ],
+  "perf-3": [
+   {
+    "id": "cmd-1:perf-3:start",
+    "time": 0,
+    "x": 2,
+    "y": 1
+   },
+   {
+    "id": "cmd-1:perf-3:end",
+    "time": 4,
+    "x": 10,
+    "y": -3.166667
+   }
+  ],
+  "perf-4": [
+   {
+    "id": "perf-4:c0",
+    "time": 0,
+    "x": -8,
+    "y": 7
+   }
+  ]
+ },
+ "duration": 4,
+ "history": {
+  "cmd-1": {
+   "prev": {
+    "perf-1": {
+     "cues": [
+      {
+       "id": "perf-1:c0",
+       "time": 0,
+       "x": -2,
+       "y": 1
+      }
+     ],
+     "lastEditBy": null
+    },
+    "perf-2": {
+     "cues": [
+      {
+       "id": "perf-2:c0",
+       "time": 0,
+       "x": 0,
+       "y": -1.5
+      }
+     ],
+     "lastEditBy": null
+    },
+    "perf-3": {
+     "cues": [
+      {
+       "id": "perf-3:c0",
+       "time": 0,
+       "x": 2,
+       "y": 1
+      }
+     ],
+     "lastEditBy": null
+    }
+   }
+  },
+  "cmd-2": {
+   "prev": {
+    "perf-2": {
+     "cues": [
+      {
+       "id": "cmd-1:perf-2:start",
+       "time": 0,
+       "x": 0,
+       "y": -1.5
+      },
+      {
+       "id": "cmd-1:perf-2:end",
+       "time": 4,
+       "x": 8,
+       "y": -5.666667
+      }
+     ],
+     "lastEditBy": "cmd-1"
+    }
+   }
+  },
+  "cmd-3": {
+   "prev": {
+    "perf-2": {
+     "cues": [
+      {
+       "id": "cmd-1:perf-2:start",
+       "time": 0,
+       "x": 0,
+       "y": -1.5
+      },
+      {
+       "id": "cmd-2:perf-2:cue",
+       "time": 2,
+       "x": 5,
+       "y": 5
+      },
+      {
+       "id": "cmd-1:perf-2:end",
+       "time": 4,
+       "x": 8,
+       "y": -5.666667
+      }
+     ],
+     "lastEditBy": "cmd-2"
+    }
+   }
+  }
+ },
+ "lastEditBy": {
+  "perf-1": "cmd-1",
+  "perf-2": "cmd-3",
+  "perf-3": "cmd-1",
+  "perf-4": null
+ },
+ "marks": {
+  "A": {
+   "x": 0,
+   "y": 0
+  },
+  "B": {
+   "x": 8,
+   "y": -4
+  },
+  "C": {
+   "x": 5,
+   "y": 5
+  }
+ },
+ "performerIds": [
+  "perf-1",
+  "perf-2",
+  "perf-3",
+  "perf-4"
+ ],
+ "shotId": "shot-1"
+}

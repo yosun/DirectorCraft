@@ -1,0 +1,11 @@
+.tmp
+.pnpm-store
+.playwright-browsers
+node_modules
+dist
+*.tsbuildinfo
+test-results
+playwright-report
+# infra: CDK synth output and deployment outputs (the manifest holds account and resource identifiers, so it stays local)
+infra/cdk.out
+infra/out

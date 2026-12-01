@@ -1,0 +1,51 @@
+{
+  "mode": "dev server",
+  "chromium": "headless, swiftshader WebGL",
+  "firstInteractionFilmCraft": {
+    "runsMs": [
+      5240,
+      3100,
+      3265
+    ],
+    "medianMs": 3265,
+    "budgetMs": 2500
+  },
+  "firstInteractionCrewCraft": {
+    "runsMs": [
+      471,
+      461,
+      423
+    ],
+    "medianMs": 461,
+    "budgetMs": 2500
+  },
+  "firstInteractionAWSCraft": {
+    "runsMs": [
+      772,
+      410,
+      484
+    ],
+    "medianMs": 484,
+    "budgetMs": 2500
+  },
+  "awsPanZoom": {
+    "raster": "chromium default headless (CPU)",
+    "frames": 170,
+    "meanMs": 16.67,
+    "fps": 60,
+    "p50Ms": 16.7,
+    "p95Ms": 16.7,
+    "maxMs": 16.8,
+    "budgetFps": 60
+  },
+  "awsPanZoomSwiftshader": {
+    "raster": "--use-angle=swiftshader (suite default flags)",
+    "frames": 110,
+    "meanMs": 60.91,
+    "fps": 16.4,
+    "p50Ms": 50,
+    "p95Ms": 133.3,
+    "maxMs": 316.6,
+    "budgetFps": 60
+  }
+}
