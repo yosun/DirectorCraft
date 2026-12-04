@@ -1,0 +1,71 @@
+# Done: AWSCraft stage 2, phase 2, stream UI (operating the world)
+
+The session was not bound to a work item (`work_brief` answered `not_bound`), so the dispatch message was the whole task and no `work_report` was sent.
+
+Live AWS: not verified. Nothing here reached AWS. The Live parts (connection dialog, "Plan with the bridge") were exercised only against a mocked `fetch` and a fake bridge client.
+
+## What changed (against the 11 work items)
+
+1. **Mode bar** (`src/ui/ModeBar.tsx`, toolbar slot). Sandbox | Planning | Live as pressed buttons, caption ("Local simulator", "Nothing is applied", "Live AWS: not verified"), a one-line meaning on hover and keyboard focus (tooltip, Esc dismisses), a status line and an `api.notify` on every switch. Live opens a dialog: bridge URL (default `http://127.0.0.1:8788`), token field `type=password` held only by the bridge client in memory (cleared from the field after Connect, tested not to appear in localStorage or core state), status from `liveStatus()` in words, the exact command (`node scripts/aws-bridge.mjs --profile <your-aws-profile>` plus the `--allow-write` / `--origin` note), why Live is unavailable, Connect, Disconnect, Switch to Live mode (off with the reason until connected). Uses `set-mode` / `set-mode-live`. Focus returns to the Live button on close.
+2. **Discover** (`src/ui/AccountPanel.tsx`, side slot, first). Empty state with "Discover account" as the one primary action; typed shortcut "discover account" (`shortcuts.ts`). After it lands: resources per region and type, total monthly cost, "Skipped and why" (resources this session removed, plus the types a Live scan skips with the ontology's reason; "nothing skipped" says so). "Rescan" diffs a snapshot before and after and reports changed / appeared / vanished, or "No drift". "Discovered" is read from the journal (a confirmed discover job), because the starter base already carries account facts.
+3. **Change sets** (`src/ui/ChangeSetsPanel.tsx`, side slot, `role=region`). List with author badge (You / Agent name), state, items. Preview per item: operation, target (button flies the camera), support label, "Runs in: Local simulator" and what `implemented` means here, dependents with impact (each flies the camera), monthly cost delta and total, "Cannot be undone" in words, permissions, warnings, per-item outcome after approval (failed items show the reason). Approve is disabled (aria-disabled, reason on screen) until the "I understand this cannot be undone" box is ticked for a destructive or irreversible set; Planning says why; Live needs "Plan with the bridge" (`liveBackend().plan`), the typed resource name per destructive item and the cost confirmation when the plan is over the cap. The panel picks `approve-change-set` or `approve-capacity-change-set`. Reject, Discard. Polite live-region announcements of every state change; an agent's proposal raises `api.notify` and shows "Nothing happens until you approve it". After Approve or Reject focus returns to the change set row. `e2e/task-aws.spec.ts` now approves in the panel (no shortcut, no test id).
+4. **Operations feed** (`src/ui/OperationsPanel.tsx`, side slot). Every resource that is pending, creating, updating, stopping or deleting, with a progress bar (steps done of steps seen) and what it waits for ("the next simulator step: it becomes stopped"); the Auto Scaling group change in progress; the simulator clock (Step, Auto-advance) lives here now. Finished and failed operations stay listed until "Clear finished" (view state, `dc:aws:ops-cleared`). Failed operations and new critical health go through `api.notify`; the first reading is a baseline so a reload does not re-announce.
+5. **Generic inspector** (`src/ui/InspectorPanel.tsx`, inspector slot). Header with the picture (sprite when this build and pack carry it, else a neutral plate), `service / type`, lifecycle chip, health. Tabs (one tab stop, arrows, Home, End): **Overview** (account, region, environment, application, tags, cost, utilisation, exposure, findings), **Configuration** (read view; create-only properties marked "read-only: changing this replaces the resource"; Edit settings built from `src/ui/config.ts`, validated live with the world's own `updateProblem`; Save dispatches `update-resource`; Lambda memory, timeout, runtime, handler, description, environment variables; ASG min/max; instance type; bucket versioning and encryption; DB class, Multi-AZ, backups), **Operations** (every ontology operation with its support label, and the reason on screen when it cannot run; Start, Stop, Delete, Invoke run from here, Delete only proposes a change set), **Relationships** (grouped by layer, each a button that flies and selects; cross-service ones flagged and worded, for example "Lambda function storefront-image-resizer reads from S3 bucket storefront-uploads-prod via an environment variable"). Multi-selection: counts by type, shared facts, and only the commands valid for the whole set (`src/ui/commands.ts` reads the capabilities' own selection rules). Buckets and databases made from the Build palette keep their own edit and delete controls (legacy capabilities). The duplicate React key `health` is fixed (`inspector.ts`, tested).
+6. **Portrait and command card.** `src/art.ts` returns getters: the portrait and inspector picture are the registry sprite or a neutral labelled plate, never the skull (`src/ui/plate.ts`). Typed shortcut "discover account" added. **Not done:** the support label on the card itself (see request 2), "create lambda <name>" (not cheap: it needs a placement), the "Select an EC2 Instance or EC2 Instance first" text (surface).
+7. **Fleet readout** follows the selected Auto Scaling group, or the group of a selected instance, else the original one; shows the group name and size limits; keeps "N of T ready" only when T are in service (`fleetStatusOf` in `panels.tsx`, tested against the seeded group).
+8. **Create forms.** The EC2 instance and Lambda palette forms already existed (WORLD-B); I verified their human validation text and the placement reasons in the browser and kept them. The Lambda configure form after creation is the inspector's Configuration tab (e2e and keyboard walk).
+9. **Layout.** Filters bar: collapsed by default with a summary chip ("No filter" or "Filter: …"), the ghost chip and Show all stay visible, the choice is remembered (`dc:aws:filters-open`). Panels order: Account, Change sets, Operations, Fleet, Filters. Measured viewport share of the page at 1440x900: 0.563 (the 0.55 bar), checked by `aws-ui.spec.ts` for the three sizes; no toolbar item overlaps and there is no horizontal overflow at 1440x900, 1280x720, 1024x768 (toolbar wraps to two rows at 1024, map share there is about 0.44); 390x844 keeps its behaviour (overflow check).
+10. **Help.** `src/ui/help.ts`: help line, idle and selected hints for the new world. Kept short, because a long line makes the first-run overlay cover the shortcuts box (that broke `journal-recovery.spec.ts` once). Every new panel has an empty state with a next step; every disabled control says why on screen.
+11. **Accessibility.** Axe, zero serious or critical, both themes, on: starter world, after discovery, filters open, inspector (four tabs and the edit form), change set preview, agent change set, Live dialog: **passes except the map's layer chips** (`render/LayersPanel.tsx`, not mine; see request 1). The spec ignores only nodes whose selector contains `aws-layer-` and says so. Keyboard-only walk (`aws-ui-keyboard.spec.ts`, 3 tests): discover; search and fly; filter; create an instance; set desired capacity; create and configure a Lambda function; preview and approve a delete.
+
+## Files (absolute)
+
+New, all under `<repo>/packages/domain-aws/src/ui/`: `index.ts common.tsx ModeBar.tsx AccountPanel.tsx ChangeSetsPanel.tsx OperationsPanel.tsx InspectorPanel.tsx Picture.tsx plate.ts config.ts commands.ts help.ts testHarness.tsx ui.test.tsx`.
+Changed: `.../src/panels.tsx` (inspector removed; clock keeps focus with aria-disabled; Fleet follows the selected group), `.../src/inspector.ts`, `.../src/art.ts`, `.../src/shortcuts.ts`, `.../src/filter/FilterPanel.tsx`, `.../src/filter/ui.tsx`, `.../src/filter/panels.test.tsx`, `.../src/filter/surface.test.tsx`.
+Outside my list, needed and small: `.../src/index.ts` (registrations moved to `src/ui`, see request 4) and `.../src/host.test.ts` (new registration counts).
+E2E: `<repo>/e2e/aws-ui.spec.ts` (15), `aws-ui-keyboard.spec.ts` (3), `aws-ui-a11y.spec.ts` (2), and edits to `task-aws.spec.ts` (change set panel, Configuration tab) and `keyboard-walk.spec.ts` (Configuration tab through a new `inspectorTab` helper). Private config: `<repo>/.tmp/ui/playwright.config.ts` (port 5435, not committed).
+Requests appended to `<repo>/.crew/aws-contract-requests.md` (shared file, left uncommitted like the other streams' entries).
+
+Commits: `e3a186c`, `9b02a14`, and the final commit of this stream (see `git log`).
+
+## Checks run (exact commands, repo root, `export TMPDIR=$PWD/.tmp PLAYWRIGHT_BROWSERS_PATH=$PWD/.playwright-browsers`)
+
+- `npx vitest run packages/domain-aws/src/ui` -> 1 file, 30 passed (mode bar, account, change sets, operations, inspector, config fields, fleet readout, art, shortcut). `npx vitest run packages/domain-aws/src/filter` -> 6 files, 93 passed (two new: collapsed by default, summary while collapsed).
+- `npx vitest run packages/domain-aws` -> 31 files, **581 passed**.
+- `npx vitest run` (whole suite, once) -> 229 files, 2943 passed, 1 skipped, **1 failed**: `scripts/check-no-driving.test.mjs` because my `inspectorTab` helper in `keyboard-walk.spec.ts` used `getByTestId`. Fixed afterwards; `node scripts/check-no-driving.mjs` -> `check-no-driving: ok`. I did not re-run the whole suite.
+- `pnpm -s --filter @directorcraft/domain-aws typecheck` -> no output (clean). `pnpm -s check:imports` -> `import rules ok`. `npx vitest run scripts/check-colors.test.mjs` -> 4 passed.
+- Playwright on my port, from `e2e/`: `npx playwright test -c ../.tmp/ui/playwright.config.ts` with `UI_SPECS` selecting specs (the runner starts and stops the server; nothing is left listening on 5435).
+  - `(aws|aws-s3|task-aws|aws-ui|aws-ui-keyboard|aws-ui-a11y)\.spec\.ts$`: **34 passed** (aws 3, aws-s3 1, task-aws 10, aws-ui 15, aws-ui-keyboard 3, aws-ui-a11y 2). The run before my last test-text fix had 33 passed and 1 failed (my own test still expected the old "Set desired capacity" wording in the Operations panel); then `aws-ui.spec.ts` alone, `--repeat-each 3`: 45 passed.
+  - `(first-run|s1d|keyboard-walk|offline-and-theme|help|journal-recovery)\.spec\.ts$` with `--grep "AWS|aws"`: **19 passed** (first-run 1, help 1, journal-recovery 4, keyboard-walk 6, offline-and-theme 5, s1d 2).
+- Screenshots I looked at: `.tmp/screenshots/aws-ui-01..10-*.png` (planning, Live dialog, discovered, inspector relationships, instance created, change set preview, mixed selection, agent change set, layouts at the three sizes, phone) and `.tmp/ui/s0..s5*.png`.
+
+## Flakes found and fixed
+
+- `keyboard-walk.spec.ts` test 2 ("group 1 recalls the two instances") failed in about 1 of 3 sequential runs after my change: when Step became disabled it dropped focus to the page body and the surface hotkey `1` then did nothing. Fixed in the product: the Step button is `aria-disabled` and keeps focus. Afterwards 10 of 10 passes, and the keyboard-walk AWS group passed 3 of 3 full runs.
+- The inspector's "Save changes" acted on the previous keystroke's validation because the problem text was set in an effect. It is now derived while rendering (found by the keyboard walk).
+
+## Not run, blocked, not done
+
+- Production-build e2e, performance budgets, `aws-render.spec.ts`, `perf.spec.ts`, `final-screenshots.spec.ts`: not run (GATE's, or out of scope here).
+- **Axe on the layer chips**: fails (serious: `label-content-name-mismatch` and `color-contrast`), file is RENDER's, request 1.
+- **Support label on the command card**: not done, needs a surface change, request 2.
+- "create lambda <name>" typed shortcut: not built.
+- Live: the dialog and the plan step are tested only with a mocked `fetch` / fake client. The `aws-live` apply path from the panel is untested end to end.
+- 390x844: only checked for no horizontal overflow and that the surface mounts.
+- No keyboard test of the Live dialog beyond Esc and focus return (unit-tested).
+- Starter-base resources (`storefront-db`, the seeded group) now show Edit settings through the generic `update-resource`; I did not check what the simulator does when such an edit is applied.
+
+## Assumptions and shortcuts
+
+- "Discovered" means a confirmed discover job exists in the journal; "Skipped and why" in the simulator lists what this session removed (from `sandboxInventory()`, the simulator's own data) and what a Live scan would skip (`planDiscovery`). Shortcut: no skip list comes from the observations because the simulator emits none.
+- Rescan drift compares the facts a resource reports (name, lifecycle, health, cost, tags, config) before and after; the static sandbox account rarely drifts, so the usual answer is "No drift".
+- An item needs the "I understand" box when it is destructive or not reversible in the ontology (so some Planning-mode updates ask for it too).
+- Progress in the Operations feed is "steps left against the most steps seen" (the world stores only the steps left).
+- Finished-operation wording is past tense ("Created kb-fn") so it never repeats the Queue's imperative row text (existing specs match those by substring).
+- The picture of a type is read through getters on the archetype `art`; if a host copies the object the sprite would freeze at its first value (plate), which is the safe fallback.
+
+## Requests made
+
+All in the section "UI (stage 2, phase 2)" of `.crew/aws-contract-requests.md`: RENDER (layer chips, axe), surface (support label on the card, name de-duplication), WORLD/coordinator (what I changed in `src/index.ts` and `host.test.ts`), LIVE (the plan step is wired in the panel).
+
+Skipped or not checked, and the main risk: the card support label and the layer-chip axe findings are open; Live from the UI has never talked to a real bridge.

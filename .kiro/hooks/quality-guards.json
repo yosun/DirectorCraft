@@ -1,0 +1,58 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Colour guard on save",
+      "description": "Renderers and panels take colours from theme tokens. A literal colour fails the build, so catch it when the file is saved.",
+      "trigger": "PostFileSave",
+      "matcher": "packages/.+\\.(ts|tsx|css)$",
+      "action": { "type": "command", "command": "node scripts/check-colors.mjs" },
+      "timeout": 30
+    },
+    {
+      "name": "No-driving guard on e2e save",
+      "description": "User-task specs use real pointer and keyboard input. window.__dc is read-only and never drives the app.",
+      "trigger": "PostFileSave",
+      "matcher": "e2e/(task-.+\\.spec|user-helpers)\\.ts$",
+      "action": { "type": "command", "command": "node scripts/check-no-driving.mjs" },
+      "timeout": 30
+    },
+    {
+      "name": "Sim determinism guard on save",
+      "description": "The RTS engine is integer-only and deterministic: no Date, Math.random, float state or timers at import.",
+      "trigger": "PostFileSave",
+      "matcher": "packages/domain-rts/src/sim/.+\\.ts$",
+      "action": { "type": "command", "command": "TMPDIR=$PWD/.tmp npx vitest run packages/domain-rts/src/sim/lint.test.ts" },
+      "timeout": 90
+    },
+    {
+      "name": "Journal compatibility reminder",
+      "description": "Old journals live in users' browsers. New fields must be additive with defaults and each domain keeps a golden old-journal fixture.",
+      "trigger": "PostFileSave",
+      "matcher": "packages/(core|domain-[^/]+)/src/(state|model|film|events|store|core|schema/.+)\\.ts$",
+      "action": {
+        "type": "agent",
+        "prompt": "A state, model, event or store file changed. Before finishing, check that new command args and event fields are additive with defaults, that reducers still tolerate old payloads, and that the domain's golden old-journal replay test still passes (rulings R-o). Do not edit a golden fixture to make a test pass without saying why."
+      }
+    },
+    {
+      "name": "Honest status labels",
+      "description": "Live Kiro, Live AWS and Live Kiro Crew stay 'not verified' until a real system returned an identifiable result.",
+      "trigger": "PostFileSave",
+      "matcher": "packages/(domain-crew|domain-aws|surface)/src/.+\\.(ts|tsx)$",
+      "action": {
+        "type": "agent",
+        "prompt": "A file that can show a status label changed. Check that no string says Live Kiro, Live AWS or Live Kiro Crew is verified or connected on the strength of a fake backend, a simulator or a contract test, and that every operation label (implemented, simulated, read-only, unsupported) is true. Report any string you cannot justify."
+      }
+    },
+    {
+      "name": "Secret scan before the agent stops",
+      "description": "The repository is public. No key, token or account id is ever committed.",
+      "trigger": "Stop",
+      "action": {
+        "type": "agent",
+        "prompt": "Before you finish: if you created or edited files this turn, make sure none contains a secret (sk_test_, sk_live_, rk_live_, whsec_, pk_live_, an AWS access key, a bearer token) or a full AWS account id, and that .env.local was not touched. If one does, remove it and say so."
+      }
+    }
+  ]
+}

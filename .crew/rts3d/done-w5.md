@@ -1,0 +1,34 @@
+# W5 done: overlays (render3d)
+
+## Built
+`createOverlayLayer` (LayerFactory) in `packages/domain-rts/src/render3d/overlays3d.ts`, pure parts in `overlays3d-geom.ts`, order mapping in `overlays3d-orders.ts`, tests in `overlays3d.test.ts` (39 tests, no GL needed).
+Three dynamic batches (preallocated typed arrays, one draw call each, only the used range uploaded, no allocation per frame in the geometry code), all `renderOrder` >= 1000 (after W4's fog sheets, so overlays are not dimmed), `fog=false`, `toneMapped=false`, vertex colours converted sRGB to linear:
+- decals (depth-tested, polygonOffset, every vertex at `ctx.height.at` + 0.04): selection / hover / flagged rings (soft glow + crisp line, own/ally/enemy/neutral from `relationColour`), building outlines, order lines (dashed) with X markers, rally line + ground ring, armed-target tile, placement tiles + grid + outline, ping rings, spell channel ring, shot shadows, effect discs.
+- fx (depth-tested, soft-disc texture): rally flag, shots with fading tail and head, hit sparks, splash burst, death smoke, spell/complete pulses and sparks, the placement ghost's translucent walls, roof and posts.
+- hud (no depth test): health / shield / energy / construction / node bars, camera-facing, `hp>0.6 ok, >0.3 warn, else bad`, hidden for full-health unselected units (same rule as 2D, `barPlan`), minimum 16 px wide and 3 px tall, 6 px above the sprite head.
+Events (`ctx.engine.subscribeEvents`, unsubscribed in `dispose`): `complete` pulse, `custom cast/spell` pulse by spell kind, `spawn kind=corpse` death smoke (only on tiles in sight; size from the building footprint), alert pings only when the frame carries no pings. Shots are tracked: when a shot leaves the engine its last target becomes a hit spark or splash burst (a shot that only went into the fog is not an impact).
+Reduced motion (`ctx.reduced()`): pings, pulses and splash rings stay as one still ring that fades; sparks, smoke rise, channel pulse stop. Shots still move (information).
+
+## Wiring (see requests.md)
+Pings are read from `frame.pings` (W1's `Frame3dWithPings`, nothing to do). Optional: `setOverlaySource(layer, { pickables })` makes health bars stand on the entity layer's real `h + lift`; W1 does not call it yet, so bar height is a guess (units 1.35 tiles, buildings 0.75 x footprint + 0.5). The pose is read back from `frame.threeCamera`.
+
+## Tested
+- `TMPDIR=$PWD/.tmp npx vitest run packages/domain-rts/src/render3d/overlays3d`: 39 passed (batch bookkeeping, ring geometry on a height field, strips/fills draped, dashes, soft-disc pixels, palette, ping lifetimes and reduced radius, effect pool lifecycle and overflow, projectile tracker (impact vs fog), bar rules, order points, and the layer end to end with a real engine: dispose, rings on a hill, building outline, rally, frame pings, own alert pings, effect life, smoke only in sight, armed tile, ghost valid/invalid colours, setOverlaySource, poseOf).
+- `pnpm typecheck`-equivalent `tsc -p packages/domain-rts` clean, `check:imports` ok, `check-colors` ok. The full render + render3d vitest run was 279/280: the one red test is W2's `terrain3d.test.ts` (not mine).
+- Screenshots seen (own dev server on 5405, scratch spec removed): RealmCraft and OutpostCraft, 1280x800: box-selected rings, move order lines + X + ping ring, selected hall outline + bar, rally flag + dashed line (OutpostCraft), armed attack-move tile (RealmCraft), placement ghost invalid over the hall (red) and valid (green) in both, zoom 3 and 0.5 with selection. Rings are crisp, bars are legible at both ends, the ghost reads clearly.
+
+## Not done / known
+- Hit sparks, splash bursts, death smoke, spell pulses and the shot trails are NOT seen in a screenshot (no combat was staged); only unit-tested and reasoned.
+- The ghost is a tinted box + tile grid, not the real building sprite (W3's sprite cache is not reachable from here).
+- Bars sit on a guessed body height until W1 wires `setOverlaySource` pickables. Clustered units' bars overlap (same as 2D).
+- The 2D team-coloured ring under every unit is not drawn here (entity layer's job).
+- I saw in one screenshot pass that moving serfs were briefly not drawn by the entity layer (rings and bars were there); later screenshots showed them. Not mine, W3 may want to look.
+- Rally flag is small at zoom 0.5 (it scales with the world).
+
+## Polish wave (before / after)
+**Staged fight, seen.** A scratch page (copies in `.crew/rts3d/w5-tools/*.txt`; deleted from the tree because `check:imports` rejects its relative imports) runs a real fake engine: two armies (shieldsmen, bowmen, a catapult, two casters each) attack-move into each other on an open patch, in RealmCraft and OutpostCraft, zoom 1.3 and 2.6, screenshots every 2 to 6 ticks. Seen on screen: arrows with trails, melee hit flash + sparks, dust rings and smoke clouds where units fell, a pulse ring, health bars with the red/amber/green ramp on a brawl. Not seen: a catapult splash burst and a spell bolt (the siege units did not get in range inside the ticks I ran; casters stayed idle), only unit-tested.
+- Before: the effects were barely visible (sparks 0.045 tile, dark low-alpha smoke), melee and rifle hits showed nothing (no projectile), and spells never showed because the sim emits no cast event.
+- After: `overlays3d-combat.ts` (`CombatWatcher`) reads the cooldowns the sim sets: an instant attack landing gives a bright flash, a dust ring and 7 sparks at the target; a resolved spell gives a bolt (glow + white core) from the caster and a pulse ring where it lands, coloured by spell kind. Sparks are 3 px minimum, puffs bigger, longer and lighter (6 clouds + a ground dust ring), shot heads 3 px minimum, trails 2 px minimum. Reduced motion keeps one still fading disc/ring.
+**Placement ghost is the building.** `overlays3d-ghost.ts` paints the same placeholder art the entity layer uses for the building (per role, footprint, owner, theme; cached, one canvas texture) and stands it on the footprint exactly like W3's footprint billboard (`footprintBillboard`, `footprintBaseZ`, `BILLBOARD_TILT`), translucent, tinted green (valid) or red (invalid). Tiles, grid and outline stay on the ground. Without paintable art it falls back to the old translucent box. Seen in both games: the ghost reads as a building with its door and roof, clearly separate from real ones.
+**Tests.** 44 overlay tests + 4 new (`overlays3d-combat.test.ts`: cooldown watcher for hits and casts, beam end points in the pool, ghost corners, tint, ghost texture cache). render + render3d vitest: 298 passed. tsc, check:imports, check-colors clean.
+**Notes.** The machine load average was 80 to 280 during the run, so everything was captured by stepping the sim and drawing on demand (not real time); I did not measure per-frame CPU. `setOverlaySource` pickables (lead's commit 28a9d16) are in use: bars looked right above heads in the fight shots.

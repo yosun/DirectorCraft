@@ -1,0 +1,33 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Import rules on save",
+      "description": "Runs the import-rule check after a TypeScript file under packages/ or apps/ is saved: core imports nothing, surface imports core only, domains never import each other, no deep imports.",
+      "trigger": "PostFileSave",
+      "matcher": "(packages|apps)/.+\\.(ts|tsx)$",
+      "action": { "type": "command", "command": "node scripts/check-imports.mjs" },
+      "timeout": 30
+    },
+    {
+      "name": "Product spec is read-only",
+      "description": "DIRECTORCRAFT_SPEC.md is the authority and is never edited; derived files change instead.",
+      "trigger": "PostFileSave",
+      "matcher": "DIRECTORCRAFT_SPEC\\.md$",
+      "action": {
+        "type": "agent",
+        "prompt": "DIRECTORCRAFT_SPEC.md was just edited. It must never be edited. Restore it with `git checkout -- DIRECTORCRAFT_SPEC.md`, then put the change in the derived files (north_star.md, roadmap.md, tasks.md or .kiro/specs/) and tell the user."
+      }
+    },
+    {
+      "name": "New app checklist",
+      "description": "Reminds the agent of the manual steps a new domain package still needs.",
+      "trigger": "PostFileSave",
+      "matcher": "packages/domain-[^/]+/package\\.json$",
+      "action": {
+        "type": "agent",
+        "prompt": "A domain package.json changed. If this is a new app, follow docs/build-an-app.md: it needs a host entry in apps/host/src/domains.ts, rows in e2e/a11y.spec.ts and e2e/viewport.spec.ts, and a golden journal for e2e/journal-recovery.spec.ts. The import, colour, text and vitest guards pick it up on their own."
+      }
+    }
+  ]
+}
