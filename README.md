@@ -11,6 +11,18 @@ Five domains ship with it, so you can see the same surface carry very different 
 | AWSCraft | Reinforce an Auto Scaling group, create S3 buckets and RDS instances on an isometric VPC map (local simulator, no AWS account needed) | `packages/domain-aws` |
 | RealmCraft, OutpostCraft | Two full real-time strategy games (fantasy and sci-fi rulesets) with economy, production, combat, fog of war, a skirmish AI, save and load | `packages/domain-rts` |
 
+### AWSCraft art
+
+Original sprites made for this project, one machine per AWS resource. They show the AWSCraft development build; the code that draws them reaches this repository in a later commit, so this snapshot still draws its simpler built-in blocks.
+
+![AWSCraft map: a storefront with its DNS mast, load balancer, compute blades, scaling gantry and database](docs/art/awscraft-industrial-map.png)
+
+![AWSCraft industrial sprite field guide: sixteen AWS resources and four terrain props](docs/art/awscraft-industrial-field-guide.png)
+
+![S3 storage classes, RDS and EC2 variants](docs/art/awscraft-s3-storage-evolution.png)
+
+The sprites are in `packages/domain-aws/assets/industrial` (or [download the PNGs](docs/art/awscraft-industrial-sprites.zip)). AWS names are plain text labels; this project is not affiliated with Amazon Web Services.
+
 An optional art add-on (`packages/addon-art`) generates sprite art for the RTS games with your own [fal.ai](https://fal.ai) key. It makes no network call until you press Generate, and it keeps the key in memory unless you tick "Remember on this device".
 
 ## Run it
@@ -61,4 +73,4 @@ Read `docs/reviews/final-review-rts.md` and `tasks.md` for the full account. The
 
 Code: MIT, see `LICENSE`.
 
-Bundled third-party material is recorded next to each asset. The rigged performer model in `packages/domain-film/assets` is "Woman Casual" by Quaternius, CC0 per its poly.pizza listing (`LICENSE-NOTE.md` has the source and date). All RTS and AWS art is original and drawn in code. No Blizzard or other commercial game art, names or text is used. The AWS map uses original isometric blocks, not AWS Architecture Icons.
+Bundled third-party material is recorded next to each asset. The rigged performer model in `packages/domain-film/assets` is "Woman Casual" by Quaternius, CC0 per its poly.pizza listing (`LICENSE-NOTE.md` has the source and date). All RTS art is original and drawn in code. The AWSCraft sprites in `packages/domain-aws/assets/industrial` are original art made for this project (`LICENSE-NOTE.md` there). No Blizzard or other commercial game art, names or text is used, and no AWS icon artwork is bundled.
