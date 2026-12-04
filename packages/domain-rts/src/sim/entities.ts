@@ -61,6 +61,9 @@ export function spawnUnit(state: EngineState, rx: RulesetIndex, def: UnitDef | s
     e.energy = d.energy.start * 1000;
     e.maxEnergy = d.energy.max * 1000;
   }
+  // spells whose definition turns auto-cast on for new casters
+  const auto = d.spells.filter((id) => rx.ruleset.spells.find((s) => s.id === id)?.autoCast === true);
+  if (auto.length > 0) e.data.auto = auto;
   state.entities[e.id] = e;
   emit(state, { type: 'spawn', tick: state.tick, id: e.id, kind: 'unit', defId: d.id, owner, x, y });
   return e;
@@ -172,7 +175,11 @@ export function recomputeSupply(state: EngineState, rx: RulesetIndex): void {
   for (const k in state.entities) {
     const e = state.entities[k] as Entity;
     if (e.owner < 0 || e.owner >= used.length) continue;
-    if (e.kind === 'unit') used[e.owner] = (used[e.owner] as number) + (e.data.summoned === 1 ? 0 : (rx.units.get(e.defId)?.supply ?? 0));
+    if (e.kind === 'unit') {
+      used[e.owner] = (used[e.owner] as number) + (e.data.summoned === 1 ? 0 : (rx.units.get(e.defId)?.supply ?? 0));
+      // passengers left the table but still use supply (transport.ts)
+      if (Array.isArray(e.data.cargo)) for (const c of e.data.cargo as unknown as Entity[]) used[e.owner] = (used[e.owner] as number) + (c.data.summoned === 1 ? 0 : (rx.units.get(c.defId)?.supply ?? 0));
+    }
     else if (e.kind === 'building' && e.construction === null) cap[e.owner] = (cap[e.owner] as number) + (rx.buildings.get(e.defId)?.supplyProvided ?? 0);
   }
   state.players.forEach((p, i) => {

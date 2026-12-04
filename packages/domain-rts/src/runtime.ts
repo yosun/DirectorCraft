@@ -85,6 +85,8 @@ export class RtsRuntime {
   private kind: RuntimeKind = 'idle';
   private message: string | undefined;
   private diverged = false;
+  /** After a diverged reload: the last tick the journal had a mark for. The first tick past it is journaled as a fresh snapshot (re-baseline). */
+  private rebaseAfter: number | null = null;
   private committing = false;
   private pendingCommit: { kind: 'sync' | 'snapshot'; tick: number; hash: string; data: unknown; thenSnapshot?: boolean } | null = null;
   private orderCursor = 0;
@@ -234,6 +236,7 @@ export class RtsRuntime {
     this.kind = 'idle';
     this.message = undefined;
     this.diverged = false;
+    this.rebaseAfter = null;
     this.skirmishSeen = null;
     this.clockSeen = null;
     this.orderCursor = 0;
@@ -260,6 +263,7 @@ export class RtsRuntime {
     this.driver = setSpeed(setPaused(this.driver, st.clock.paused || this.hold), st.clock.speedPermille);
     this.skirmishSeen = st.skirmish;
     this.diverged = false;
+    this.rebaseAfter = null;
     if (!st.skirmish) return this.setKind('idle');
     let state: EngineState;
     try {
@@ -274,8 +278,10 @@ export class RtsRuntime {
     this.orderCursor = st.orderCount;
     let lastOrder = state.tick;
     for (const t of Object.keys(byTick)) lastOrder = Math.max(lastOrder, Number(t));
+    let lastMark = -1;
     try {
       for (const mark of this.handle!.recorded()) {
+        lastMark = Math.max(lastMark, mark.tick);
         if (mark.tick < state.tick) continue;
         runUntil(state, byTick, mark.tick);
         if (this.handle!.verify(mark.tick, hash(state)) === 'mismatch') this.diverged = true;
@@ -289,6 +295,7 @@ export class RtsRuntime {
       this.engine = null;
       return this.setKind('unavailable', `This saved game stopped replaying: ${err instanceof Error ? err.message : 'unknown problem'}. The journal is untouched; export it from the game menu.`);
     }
+    if (this.diverged) this.rebaseAfter = lastMark;
     for (const t of Object.keys(byTick)) if (Number(t) >= state.tick) this.queued.set(Number(t), byTick[Number(t)]!.slice());
     this.engine = state;
     this.delivered = state.events.length;
@@ -455,9 +462,17 @@ export class RtsRuntime {
     stepInPlace(e, cmds);
     this.deliver();
     const ended = e.match.status === 'ended';
+    // A game whose record disagreed on reload (usually: the game was updated since it was saved) continues from the state shown. The first
+    // tick past the old marks is journaled with a snapshot, so the next reload starts from it and agrees with the record.
+    let marked = false;
+    if (this.rebaseAfter !== null && e.tick > this.rebaseAfter && !ended) {
+      this.rebaseAfter = null;
+      marked = true;
+      if (!this.commitMarks(true)) return false;
+    }
     const syncEvery = syncIntervalTicks(e.ticksPerSecond);
     const snapEvery = snapshotIntervalTicks(e.ticksPerSecond);
-    if (ended || e.tick % syncEvery === 0) {
+    if (!marked && (ended || e.tick % syncEvery === 0)) {
       const snap = ended || e.tick % snapEvery === 0;
       if (!this.commitMarks(snap)) return false;
     }

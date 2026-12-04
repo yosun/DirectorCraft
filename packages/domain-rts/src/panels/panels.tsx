@@ -67,9 +67,15 @@ export interface SelectionPanelProps {
   readonly onActiveGroup?: (defId: string) => void;
   /** Draw the wireframe grid. Turn it off where the surface already draws one (the `selection` HUD slot). Default true. */
   readonly grid?: boolean;
+  /** Put one passenger of a transport down beside it. */
+  readonly onUnloadUnit?: (transportKey: string, unitKey: string) => void;
+  /** Switch a spell's auto-cast on or off for the selected caster. */
+  readonly onToggleAuto?: (unitKey: string, spell: string, on: boolean) => void;
+  /** Cancel the running upgrade of the selected building (the cost comes back). */
+  readonly onCancelUpgrade?: (buildingKey: string) => void;
 }
 
-function Single({ m }: { m: SingleModel }): ReactElement {
+function Single({ m, p }: { m: SingleModel; p: SelectionPanelProps }): ReactElement {
   return (
     <div data-testid="rts-single" data-key={m.key} data-relation={m.relation}>
       <h3>{m.name}</h3>
@@ -80,6 +86,14 @@ function Single({ m }: { m: SingleModel }): ReactElement {
       {m.shield ? <Bar label="Shield" v={m.shield} kind="shield" /> : null}
       {m.energy ? <Bar label="Energy" v={m.energy} kind="energy" /> : null}
       {m.progress ? <Bar label={m.progress.label} v={m.progress} kind="progress" text={m.progress.label === 'Construction' ? `${m.progress.pct} percent` : `${m.progress.now} / ${m.progress.max}`} /> : null}
+      {m.upgrade ? (
+        <div data-testid="rts-upgrade" data-pct={m.upgrade.pct}>
+          <Bar label={m.upgrade.label} v={m.upgrade} kind="progress" text={`${m.upgrade.pct} percent`} />
+          <button type="button" aria-label={`Cancel ${m.upgrade.label}. You get ${m.upgrade.refund} back.`} onClick={() => p.onCancelUpgrade?.(m.key)}>
+            Cancel upgrade
+          </button>
+        </div>
+      ) : null}
       {m.stats.length > 0 ? (
         <dl className="rts-stats">
           {m.stats.map((s) => (
@@ -89,6 +103,43 @@ function Single({ m }: { m: SingleModel }): ReactElement {
             </div>
           ))}
         </dl>
+      ) : null}
+      {m.cargo ? (
+        <div data-testid="rts-cargo" data-count={m.cargo.items.length} data-capacity={m.cargo.capacity}>
+          <h4>Passengers</h4>
+          <p className="rts-dim" style={{ margin: 0 }}>
+            {m.cargo.summary}
+          </p>
+          {m.cargo.items.length > 0 ? (
+            <ul aria-label="Passengers">
+              {m.cargo.items.map((c) => (
+                <li key={c.key} data-testid={`rts-cargo-${c.key}`}>
+                  <span>
+                    {c.name} <span className="rts-dim">{c.hp} of {c.maxHp} hit points</span>
+                  </span>{' '}
+                  <button type="button" aria-label={`Unload ${c.name} ${c.key.slice(1)} next to the transport`} onClick={() => p.onUnloadUnit?.(m.key, c.key)}>
+                    Unload
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      ) : null}
+      {m.autos.length > 0 ? (
+        <div data-testid="rts-autocast">
+          <h4>Auto-cast</h4>
+          <ul aria-label="Auto-cast">
+            {m.autos.map((a) => (
+              <li key={a.spell} data-testid={`rts-autocast-${a.spell}`} data-on={String(a.on)}>
+                <button type="button" aria-pressed={a.on} onClick={() => p.onToggleAuto?.(m.key, a.spell, !a.on)}>
+                  {a.name}: {a.on ? 'on' : 'off'}
+                </button>{' '}
+                <span className="rts-dim">{a.description}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
       ) : null}
       <h4>Orders</h4>
       {m.orders.length > 0 ? (
@@ -133,7 +184,7 @@ export function SelectionPanel(p: SelectionPanelProps): ReactElement {
         Selection
       </h3>
       {m.count === 0 ? <p className="rts-empty">Nothing is selected. Click a unit or building, or drag a box around several units.</p> : null}
-      {m.single ? <Single m={m.single} /> : null}
+      {m.single ? <Single m={m.single} p={p} /> : null}
       {m.count > 1 ? (
         <>
           <p style={{ margin: '0 0 4px' }} data-testid="rts-selection-summary">

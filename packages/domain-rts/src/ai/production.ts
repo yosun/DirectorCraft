@@ -1,6 +1,6 @@
 import type { UnitDef } from '../ruleset';
 import { TILE, dist2, fdiv } from '../sim/fixed';
-import { needsPower } from '../sim/hooks';
+import { inPowerField, needsPower } from '../sim/hooks';
 import { footprintOrigin } from '../sim/map';
 import type { Entity } from '../sim/state';
 import { addCost, anchorOf } from './economy';
@@ -96,7 +96,7 @@ function towerStep(m: Mind, perBase: number): StepResult {
 }
 
 /** Extractors: one on a free vent near each town hall. The build order's resource has to be one the faction can drop off. */
-function gasStep(m: Mind, perBase: number): StepResult {
+export function gasStep(m: Mind, perBase: number): StepResult {
   const defId = m.roles['extractor'];
   const def = defId ? m.rx.buildings.get(defId) : undefined;
   if (!def || !defId) return 'skip';
@@ -157,7 +157,7 @@ export const expansionNode = (m: Mind): Entity | undefined => expansionNodes(m).
 export function starving(m: Mind): boolean {
   let left = 0;
   for (const n of m.view.nodes) if (n.role === 'node-mined' && n.node && m.view.halls.some((h) => dist2(h.x, h.y, n.x, n.y) <= 18 * 18 * TILE * TILE)) left += n.node.amount;
-  return left < 700;
+  return left < 900;
 }
 
 function expandStep(m: Mind, total: number): StepResult {
@@ -166,8 +166,10 @@ function expandStep(m: Mind, total: number): StepResult {
   if (!def || !defId) return 'skip';
   const have = m.view.have.get(defId) ?? 0;
   if (have >= Math.min(total, m.prm.maxBases)) return 'done';
-  const urgent = starving(m) && armyCount(m) >= 6;
-  if ((m.view.workers.length < m.prm.expandWorkers && !urgent) || held(m, 'pl:expand')) return 'skip';
+  // running out of ore is fatal whatever the army: save for the hall now, a small army or not
+  const urgent = starving(m);
+  // the worker target of a one-mine economy can sit under `expandWorkers`; the AI then expands with all the workers it wants
+  if ((m.view.workers.length < Math.min(m.prm.expandWorkers, m.workerWant) && !urgent) || held(m, 'pl:expand')) return 'skip';
   const p = m.state.players[m.me];
   if (!p) return 'skip';
   if (!affordable(m, def.cost)) {
@@ -206,7 +208,7 @@ export function runPlan(m: Mind): void {
   for (const s of m.order.steps as readonly Step[]) {
     if (m.budget <= 0) return;
     // an expansion also opens when the mines in use are nearly empty
-    if (!gateOpen(m, s.g) && !('x' in s && starving(m) && armyCount(m) >= 6)) continue;
+    if (!gateOpen(m, s.g) && !('x' in s && starving(m))) continue;
     let r: StepResult;
     if ('b' in s) r = buildStep(m, s.b, s.n);
     else if ('x' in s) r = expandStep(m, s.x);
@@ -220,7 +222,7 @@ export function runPlan(m: Mind): void {
 
 // ---------------------------------------------------------------------------------------------------------------- army
 
-const affordable = (m: Mind, cost: Readonly<Record<string, number>>): boolean => {
+export const affordable = (m: Mind, cost: Readonly<Record<string, number>>): boolean => {
   const p = m.state.players[m.me];
   if (!p) return false;
   for (const r in cost) if ((p.resources[r] ?? 0) - (m.reserve[r] ?? 0) < (cost[r] as number)) return false;
@@ -252,6 +254,8 @@ export function trainArmy(m: Mind): void {
     if (b.construction !== null || b.queue.length >= m.prm.queueDepth || b.data.stall !== undefined) continue;
     const bd = m.rx.buildings.get(b.defId);
     if (!bd || bd.role === 'town-hall') continue;
+    // a building outside every power field cannot train (its spire fell): wait for the power to come back instead of being refused
+    if (needsPower(m.rx, b.defId) && !inPowerField(m.state, m.rx, m.me, b.x, b.y)) continue;
     const here = cands.filter((c) => bd.produces.includes(c.unit.id));
     if (here.length === 0) continue;
     // deficit of a role: its weight share of (units + 1) minus the units it has

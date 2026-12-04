@@ -1,5 +1,6 @@
-import type { DomainRegistration, Entity, ResourceRegistration, StateView } from '@directorcraft/core';
-import type { CommandShortcut, DomainHelp, DomainHotkey, RESOURCE_KIND, SurfaceApi, SurfaceOptions, SurfaceOverlaySpec, SurfacePanelSpec, SurfaceProbeSpec } from '@directorcraft/surface';
+import type { DomainRegistration, Entity, StateView } from '@directorcraft/core';
+import { surfaceHelp as help, surfaceOptions as options, surfaceOverlay as overlay, surfacePanel as panel, surfaceProbe as probe, surfaceShortcut as shortcut } from '@directorcraft/surface/registrations';
+import type { DomainHotkey, SurfaceApi, SurfaceOptions } from '@directorcraft/surface/registrations';
 import { getRuleset, type RulesetId } from './ruleset';
 import { archetypesOf, capabilitiesOf, TARGET_TYPES } from './capabilities';
 import { CARD_COLUMNS, CARD_ROWS } from './capabilities-card';
@@ -21,26 +22,10 @@ import { parseEntityKey } from './sim';
  *
  * `registerRtsFantasy()` and `registerRtsScifi()` keep the shape the host already uses (no arguments, a fresh registration per call).
  * What the host needs in addition (a scheduler, the runtime to attach to the core, art, the new-game and load hooks) hangs off the
- * registration: `rtsHandleOf(registration)`. See `docs/rts/host-wiring.md`.
+ * registration: `rtsHandleOf(registration)`. See `.crew/rts/host-wiring.md`.
  *
- * The surface resource builders are inlined (same pattern as domain-aws) so registering imports nothing at runtime from the surface
- * package: headless core tests stay free of the React shell. The `satisfies` clauses fail typecheck if the kinds drift.
+ * The surface resource builders come from `@directorcraft/surface/registrations`, the headless entry, so registering loads no React shell.
  */
-
-const KIND = {
-  panel: 'surface-panel' satisfies typeof RESOURCE_KIND.panel,
-  shortcut: 'surface-shortcut' satisfies typeof RESOURCE_KIND.shortcut,
-  probe: 'surface-probe' satisfies typeof RESOURCE_KIND.probe,
-  help: 'surface-help' satisfies typeof RESOURCE_KIND.help,
-  options: 'surface-options' satisfies typeof RESOURCE_KIND.options,
-  overlay: 'surface-overlay' satisfies typeof RESOURCE_KIND.overlay,
-};
-const panel = (spec: SurfacePanelSpec): ResourceRegistration => ({ id: `panel:${spec.id}`, kind: KIND.panel, label: spec.title, data: spec });
-const overlay = (spec: SurfaceOverlaySpec): ResourceRegistration => ({ id: `overlay:${spec.id}`, kind: KIND.overlay, label: spec.title, data: spec });
-const shortcut = (spec: CommandShortcut): ResourceRegistration => ({ id: `shortcut:${spec.id}`, kind: KIND.shortcut, data: spec });
-const probe = (spec: SurfaceProbeSpec): ResourceRegistration => ({ id: `probe:${spec.name}`, kind: KIND.probe, data: spec });
-const help = (spec: DomainHelp): ResourceRegistration => ({ id: 'help:main', kind: KIND.help, data: spec });
-const options = (spec: SurfaceOptions): ResourceRegistration => ({ id: 'options:main', kind: KIND.options, data: spec });
 
 const LABELS: Readonly<Record<RulesetId, string>> = { 'rts-fantasy': 'RealmCraft', 'rts-scifi': 'OutpostCraft' };
 

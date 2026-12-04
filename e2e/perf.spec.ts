@@ -10,12 +10,12 @@ import { centreOf, dragBox } from './user-helpers';
  *  - AWS map: frame time while the wheel zooms and the middle button pans (requestAnimationFrame deltas).
  * Budgets are asserted on the production build (PROD=1). The dev server only records the numbers.
  * Run alone: `PERF=1 PROD=1 playwright test -c playwright.config.ts` (pnpm e2e:perf:prod); the main suite ignores this file.
- * Numbers go to docs/evidence/perf-<dev|prod>.json.
+ * Numbers go to .crew/evidence/perf-<dev|prod>.json.
  */
 const PROD = process.env.PROD === '1';
 const FIRST_INTERACTION_MS = 2500;
 const RUNS = Number(process.env.PERF_RUNS ?? 5); // median of this many cold contexts; the first one also pays for the browser's GPU process start-up
-const file = resolve(import.meta.dirname, `../docs/evidence/perf-${PROD ? 'prod' : 'dev'}.json`);
+const file = resolve(import.meta.dirname, `../.crew/evidence/perf-${PROD ? 'prod' : 'dev'}.json`);
 /** Merge one measurement into the evidence file (a failed test restarts the worker, so nothing is kept in memory). */
 function record(key: string, value: unknown) {
   mkdirSync(resolve(file, '..'), { recursive: true });
@@ -42,11 +42,11 @@ async function firstInteraction(page: Page, domain: 'FilmCraft' | 'CrewCraft' | 
     await page.mouse.click(b.x + (b.width - 120 * k) / 2 + 22 * k, b.y + (b.height - 80 * k) / 2 + 36 * k);
     await expect(inspector(page)).toContainText('Worker 1');
   } else if (domain === 'AWSCraft') {
-    const unit = page.getByRole('img', { name: /: EC2 unit 1$/ });
-    await unit.waitFor();
-    const c = await centreOf(unit);
+    const instance = page.getByRole('img', { name: /: storefront-web-1$/ });
+    await instance.waitFor();
+    const c = await centreOf(instance);
     await page.mouse.click(c.x, c.y);
-    await expect(inspector(page)).toContainText('EC2 unit 1');
+    await expect(inspector(page)).toContainText('storefront-web-1');
   } else {
     const label = page.getByRole('group', { name: /^FilmCraft map/ }).getByText('Ada', { exact: true });
     await label.waitFor({ timeout: 40_000 });
@@ -83,7 +83,7 @@ for (const domain of ['FilmCraft', 'CrewCraft', 'AWSCraft'] as const) {
  * so the median is the warm number. Under software WebGL (swiftshader) a cold browser spends about 1.5 s inside the first
  * `canvas.getContext('webgl2')` of the page (RA1 and S10 profiles: the call is the main-thread cost; a bare context in an empty page
  * is 40 ms). That is a property of the headless software renderer, not of the page, and a real GPU was not measured, so the
- * cold numbers are RECORDED, not asserted. They are in `docs/evidence/perf-<mode>.json` next to the warm ones.
+ * cold numbers are RECORDED, not asserted. They are in `.crew/evidence/perf-<mode>.json` next to the warm ones.
  */
 for (const domain of ['FilmCraft', 'CrewCraft', 'AWSCraft'] as const) {
   test(`first interaction, new browser per run: ${domain}`, async ({ baseURL }) => {
@@ -116,7 +116,7 @@ async function panZoomStats(page: Page) {
   await page.getByRole('button', { name: 'AWSCraft', exact: true }).click();
   await page.getByRole('button', { name: 'Got it' }).click();
   const map = page.getByRole('group', { name: /^AWSCraft map/ });
-  await expect(page.getByRole('img', { name: /: EC2 unit 1$/ })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('img', { name: /: storefront-web-1$/ })).toBeVisible({ timeout: 15_000 });
   const box = (await map.boundingBox())!;
   const mid = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
   // frame recorder: reads rAF timestamps only

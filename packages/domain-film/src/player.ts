@@ -77,7 +77,7 @@ export interface CameraState {
   readonly targetX: number;
   readonly targetZ: number;
 }
-export const DEFAULT_CAMERA: CameraState = { azimuth: 0, polar: 0.95, radius: 13, targetX: 3, targetZ: 0.5 };
+export const DEFAULT_CAMERA: CameraState = { azimuth: 0.16, polar: 0.99, radius: 14.2, targetX: 2.4, targetZ: 0.55 };
 const clampCam = (c: CameraState): CameraState => ({
   azimuth: c.azimuth,
   polar: Math.min(1.45, Math.max(0.15, c.polar)),
@@ -122,7 +122,40 @@ export const cameraView = {
   isDefault: () => cam === DEFAULT_CAMERA || (Object.keys(DEFAULT_CAMERA) as (keyof CameraState)[]).every((k) => cam[k] === DEFAULT_CAMERA[k]),
   subscribe(l: Listener) {
     camListeners.add(l);
-    return () => camListeners.delete(l);
+    return () => { camListeners.delete(l); };
+  },
+};
+
+/**
+ * Auto keyframe (INV-007 view state, on by default; the checkbox is in the timeline). While it is on and the playhead is past
+ * the start, sending a performer somewhere keys them there at the playhead instead of replacing the whole path, and the stage
+ * shows a "key here" dot on each selected performer. `clock` is set by the mounted stage; with no stage (a headless test) auto
+ * keyframe never applies, so the model stays deterministic.
+ */
+let autoKeyOn = true;
+let autoKeyState: { readonly enabled: boolean } = { enabled: true };
+const autoKeyListeners = new Set<Listener>();
+export const autoKey = {
+  clock: null as null | (() => number),
+  get: () => autoKeyOn,
+  /** An immutable snapshot for subscribers. */
+  state: () => autoKeyState,
+  set(enabled: boolean) {
+    autoKeyOn = enabled;
+    autoKeyState = { enabled };
+    autoKeyListeners.forEach((l) => l());
+  },
+  subscribe(l: Listener) {
+    autoKeyListeners.add(l);
+    return () => {
+      autoKeyListeners.delete(l);
+    };
+  },
+  /** The shot time (on the 0.05 s grid) a send should key at, or null when auto keyframe does not apply right now. */
+  keyTime(duration: number): number | null {
+    if (!autoKeyOn || !autoKey.clock) return null;
+    const t = Math.round(autoKey.clock() * 20) / 20;
+    return t > 0 && t <= duration ? t : null;
   },
 };
 
@@ -131,7 +164,36 @@ export const cameraView = {
  */
 export type DirectorCorner = 'bottom-right' | 'bottom-left' | 'top-right' | 'top-left';
 export const DIRECTOR_CORNERS: readonly DirectorCorner[] = ['bottom-right', 'bottom-left', 'top-left', 'top-right'];
-let director: { readonly visible: boolean; readonly corner: DirectorCorner } = { visible: true, corner: 'bottom-right' };
+/**
+ * The director camera is an object on the stage (view state, never journaled): a tripod base on the floor (x, z), a lens
+ * height, and a look-at point on the floor. The inset shows what it sees; dragging its base or its target on the stage moves it.
+ */
+export interface DirectorRig {
+  readonly x: number;
+  readonly z: number;
+  readonly height: number;
+  readonly targetX: number;
+  readonly targetZ: number;
+}
+/** Set by the director inset's canvas while it is mounted: renders one frame at export size and returns it as a PNG data URL. */
+export const directorCapture: {
+  fn: null | (() => string | null);
+  /** Frame-by-frame rendering for the movie export: `begin` switches the canvas to export size and returns the function that restores it. */
+  session: null | { begin(): () => void; frame(seconds: number): HTMLCanvasElement };
+  /** The current shot length, set by the mounted stage. */
+  duration: null | (() => number);
+} = { fn: null, session: null, duration: null };
+export const DEFAULT_DIRECTOR_RIG: DirectorRig = { x: 3, z: 8.4, height: 3, targetX: 3, targetZ: 0.5 };
+/** Height of the point on the performers the lens aims at (about chest height). */
+export const DIRECTOR_AIM_HEIGHT = 1;
+const clampRig = (r: DirectorRig): DirectorRig => ({
+  x: Math.min(FLOOR.x1 + 8, Math.max(FLOOR.x0 - 8, r.x)),
+  z: Math.min(FLOOR.y1 + 8, Math.max(FLOOR.y0 - 8, r.z)),
+  height: Math.min(8, Math.max(0.6, r.height)),
+  targetX: Math.min(FLOOR.x1, Math.max(FLOOR.x0, r.targetX)),
+  targetZ: Math.min(FLOOR.y1, Math.max(FLOOR.y0, r.targetZ)),
+});
+let director: { readonly visible: boolean; readonly corner: DirectorCorner; readonly rig: DirectorRig } = { visible: true, corner: 'bottom-right', rig: DEFAULT_DIRECTOR_RIG };
 const directorListeners = new Set<Listener>();
 const directorSet = (next: typeof director) => {
   director = next;
@@ -142,7 +204,11 @@ export const directorView = {
   setVisible: (visible: boolean) => directorSet({ ...director, visible }),
   /** Next corner, clockwise from the bottom right. */
   moveNext: () => directorSet({ ...director, corner: DIRECTOR_CORNERS[(DIRECTOR_CORNERS.indexOf(director.corner) + 1) % DIRECTOR_CORNERS.length] as DirectorCorner }),
-  reset: () => directorSet({ visible: true, corner: 'bottom-right' }),
+  /** Move or aim the camera object. */
+  setCorner: (corner: DirectorCorner) => directorSet({ ...director, corner }),
+  setRig: (patch: Partial<DirectorRig>) => directorSet({ ...director, rig: clampRig({ ...director.rig, ...patch }) }),
+  resetRig: () => directorSet({ ...director, rig: DEFAULT_DIRECTOR_RIG }),
+  reset: () => directorSet({ visible: true, corner: 'bottom-right', rig: DEFAULT_DIRECTOR_RIG }),
   subscribe(l: Listener) {
     directorListeners.add(l);
     return () => directorListeners.delete(l);

@@ -14,7 +14,6 @@ import {
   MAX_NAME,
   MAX_PERFORMERS,
   PERFORMERS,
-  SHOT_DURATION,
   SHOT_ID,
   centroid,
   deleteCue,
@@ -40,6 +39,9 @@ import {
   type StageTarget,
 } from './shot';
 import { reasons } from './reasons';
+import { autoKey } from './player';
+import { movieExporter } from './stage/movieExport';
+import { FALLBACK_SHIRT, HAIR_STYLES, HEADWEAR, HEX_HINT, HEX_PATTERN, MAX_NOTES, POSES, lookOf, lookProblem, lookUnchanged, normaliseLook, type Look, type LookPatch } from './cast';
 
 export const FILM_DOMAIN = 'film';
 export const STAGE_POINT = 'stage-point';
@@ -82,7 +84,16 @@ const RestoreEntry = z.object({
   cues: z.array(CueSchema),
   lastEditBy: z.string().nullable(),
   index: z.number().int().nonnegative(),
+  /** The authored look at removal (additive; absent in journals written before looks). */
+  look: z.record(z.string(), z.unknown()).optional(),
+  lookBy: z.string().nullable().optional(),
 });
+
+/** Looks with empty maps left out, so undoing every look edit gives back the exact state (and hash) from before looks. */
+function withLooks(s: FilmState, looks: Record<string, Readonly<Record<string, unknown>>>, lookBy: Record<string, string | null>): FilmState {
+  const { looks: _l, lookBy: _b, ...rest } = s;
+  return Object.keys(looks).length ? { ...rest, looks, lookBy } : (rest as FilmState);
+}
 const RestoreSchema = z.record(z.string(), RestoreEntry);
 type Restore = z.infer<typeof RestoreSchema>;
 
@@ -163,20 +174,69 @@ function reduce(state: unknown, e: { type: string; payload: unknown; commandId?:
       delete cues[id];
       delete lastEditBy[id];
     }
-    return { ...s, performerIds: s.performerIds.filter((id) => !gone.has(id)), cues, lastEditBy, ...(back !== undefined ? { performerSeq: back, history } : {}) };
+    const next: FilmState = { ...s, performerIds: s.performerIds.filter((id) => !gone.has(id)), cues, lastEditBy, ...(back !== undefined ? { performerSeq: back, history } : {}) };
+    if (!s.looks || ![...gone].some((id) => Object.hasOwn(s.looks as object, id))) return next;
+    const keep = <T,>(m: Readonly<Record<string, T>>) => Object.fromEntries(Object.entries(m).filter(([id]) => !gone.has(id)));
+    return withLooks(next, keep(s.looks), keep(s.lookBy ?? {}));
   }
   if (e.type === 'performers-restored') {
     const restore = (e.payload as { restore: Restore }).restore;
     const ids = [...s.performerIds];
     const cues = { ...s.cues };
     const lastEditBy = { ...s.lastEditBy };
+    let looks: Record<string, Readonly<Record<string, unknown>>> | undefined;
+    let lookBy: Record<string, string | null> | undefined;
     for (const [id, r] of Object.entries(restore).sort((a, b) => a[1].index - b[1].index)) {
       if (ids.includes(id)) continue;
       ids.splice(Math.min(r.index, ids.length), 0, id);
       cues[id] = r.cues.map((c) => ({ ...c }));
       lastEditBy[id] = r.lastEditBy;
+      if (r.look) {
+        looks ??= { ...(s.looks ?? {}) };
+        lookBy ??= { ...(s.lookBy ?? {}) };
+        looks[id] = { ...r.look };
+        lookBy[id] = r.lookBy ?? null;
+      }
     }
-    return { ...s, performerIds: ids, cues, lastEditBy };
+    return { ...s, performerIds: ids, cues, lastEditBy, ...(looks ? { looks, lookBy } : {}) };
+  }
+  if (e.type === 'looks-set') {
+    const next = (e.payload as { looks: Record<string, Readonly<Record<string, unknown>>> }).looks;
+    const by = e.commandId ?? 'unknown';
+    const entry = s.history[by] ?? { prev: {} };
+    const prevLooks: Record<string, Readonly<Record<string, unknown>> | null> = {};
+    const prevBy: Record<string, string | null> = {};
+    for (const id of Object.keys(next)) {
+      prevLooks[id] = s.looks && Object.hasOwn(s.looks, id) ? (s.looks[id] as Readonly<Record<string, unknown>>) : null;
+      prevBy[id] = s.lookBy && Object.hasOwn(s.lookBy, id) ? (s.lookBy[id] ?? null) : null;
+    }
+    const lookBy = { ...(s.lookBy ?? {}) };
+    for (const id of Object.keys(next)) lookBy[id] = by;
+    return {
+      ...s,
+      looks: { ...(s.looks ?? {}), ...next },
+      lookBy,
+      history: { ...s.history, [by]: { ...entry, looks: { ...(entry.looks ?? {}), ...prevLooks }, lookBy: { ...(entry.lookBy ?? {}), ...prevBy } } },
+    };
+  }
+  if (e.type === 'looks-restored') {
+    const target = (e.payload as { targetCommandId: string }).targetCommandId;
+    const entry = s.history[target];
+    if (!entry?.looks) return s;
+    const looks: Record<string, Readonly<Record<string, unknown>>> = { ...(s.looks ?? {}) };
+    const lookBy: Record<string, string | null> = { ...(s.lookBy ?? {}) };
+    for (const [id, prev] of Object.entries(entry.looks)) {
+      if (!s.performerIds.includes(id)) continue;
+      if (prev) {
+        looks[id] = prev;
+        lookBy[id] = entry.lookBy?.[id] ?? null;
+      } else {
+        delete looks[id];
+        delete lookBy[id];
+      }
+    }
+    const { [target]: _gone, ...history } = s.history;
+    return withLooks({ ...s, history }, looks, lookBy);
   }
   return s;
 }
@@ -200,7 +260,8 @@ const performerOnly = {
   each: (e: { id: string }, view: StateView) => (filmState(view).performerIds.includes(e.id) ? (true as const) : reasons.notInShot(e.id)),
 };
 
-const MoveArgs = z.object({ duration: z.number().positive().default(SHOT_DURATION).describe('Move duration (seconds)'), anchor: PtSchema.optional() });
+// `key` is an object so the Options form (which skips objects) never shows it: the app sets it, not the person.
+const MoveArgs = z.object({ key: z.object({ at: z.number().positive() }).optional().describe('Key at the playhead'), duration: z.number().positive('Move duration (seconds) must be more than 0.').optional().describe('Move duration (seconds). Left empty, the move fills the whole shot.'), anchor: PtSchema.optional() });
 const PlaceArgs = z.object({});
 const RetimeArgs = z.object({ shotId: z.string(), performerId: z.string(), cueId: z.string(), newTime: z.number() });
 const DeleteCueArgs = z.object({ shotId: z.string().default(SHOT_ID), performerId: z.string(), cueId: z.string() });
@@ -226,18 +287,50 @@ const move = defineCapability({
   acceptedTargets: [STAGE_POINT],
   selection: { ...performerOnly, min: 1 },
   argsSchema: MoveArgs,
-  prerequisites: [{ id: 'move-duration', check: (c) => validateMove(filmState(c.view), MoveArgs.parse(c.args ?? {}).duration) ?? true }],
+  prerequisites: [
+    {
+      id: 'move-duration',
+      check: (c) => {
+        const a = MoveArgs.parse(c.args ?? {});
+        const s = filmState(c.view);
+        if (a.key) return a.key.at <= s.duration ? true : reasons.placeOutside(a.key.at, s.duration);
+        return validateMove(s, a.duration ?? s.duration) ?? true;
+      },
+    },
+  ],
+  describe: (a) => (a.key ? `Keyframe at ${a.key.at} s` : 'Move'),
   arming: { pick: STAGE_POINT, prompt: 'Click mark A, B or C, or any spot on the floor, to send the group there', cardLabel: 'Move to…' },
   // R-c: the anchor is the group centroid at issue time, captured in the payload.
   resolveArgs: ({ args, entityIds, view }) => {
-    const a = args as z.infer<typeof MoveArgs>;
+    const raw = (args ?? {}) as Partial<z.infer<typeof MoveArgs>>;
     const s = filmState(view);
-    if (a.anchor || !entityIds.length || entityIds.some((id) => !s.cues[id])) return args;
+    // Auto keyframe: with the playhead past the start and no duration asked for, a send keys the performers at the playhead
+    // (the same edit as "Place at playhead") instead of replacing their whole path. The time is captured here, in the payload.
+    const keyAt = raw.duration === undefined && raw.key === undefined && entityIds.length && entityIds.every((id) => s.cues[id]) ? autoKey.keyTime(s.duration) : null;
+    if (keyAt !== null) return { ...raw, key: { at: keyAt } };
+    if (raw.key) return raw;
+    // A move with no duration given fills the shot: a 12 s shot sends the group over 12 s, not 4. A 4 s shot resolves to 4,
+    // the same payload as before, so old journals and the demo replay unchanged.
+    const a = { ...raw, duration: raw.duration ?? s.duration };
+    if (a.anchor || !entityIds.length || entityIds.some((id) => !s.cues[id])) return a;
     return { ...a, anchor: centroid(entityIds.map((id) => performerPositionAt(s, id, 0))) };
   },
   execute: (ctx) => {
     const s = filmState(ctx.view);
-    const plan = planMove(s, ctx.command.entityIds, stageTarget(ctx.command), ctx.args.duration, ctx.args.anchor, (pid, w) => ctx.derive(`${pid}:${w}`));
+    if (ctx.args.key) {
+      // A keyframe at the playhead: a new cue, or the existing cue at that time moved. Groups keep their formation.
+      const time = ctx.args.key.at;
+      const placed = planPlace(s, ctx.command.entityIds, stageTarget(ctx.command), time, (pid) => ctx.derive(`${pid}:cue`));
+      return {
+        effects: ctx.command.entityIds.map((pid) => {
+          const list = s.cues[pid] ?? [];
+          const cue = placed[pid] as Cue;
+          const same = list.find((c) => c.time === time);
+          return cuesSet(pid, same ? list.map((c) => (c === same ? { ...c, x: cue.x, y: cue.y } : c)) : insertCue(list, cue));
+        }),
+      };
+    }
+    const plan = planMove(s, ctx.command.entityIds, stageTarget(ctx.command), ctx.args.duration ?? s.duration, ctx.args.anchor, (pid, w) => ctx.derive(`${pid}:${w}`));
     return { effects: ctx.command.entityIds.map((pid) => cuesSet(pid, plan.cues[pid] as Cue[], plan.anchor)) };
   },
   undo: (ctx) => undoRestore(ctx.view, ctx.commandId, ctx.command.entityIds),
@@ -457,6 +550,7 @@ const removePerformer = defineCapability({
         cues: [...(s.cues[id] ?? [])],
         lastEditBy: s.lastEditBy[id] ?? null,
         index,
+        ...(s.looks && Object.hasOwn(s.looks, id) ? { look: { ...(s.looks[id] as Record<string, unknown>) }, lookBy: s.lookBy?.[id] ?? null } : {}),
       };
     }
     return { ...((args ?? {}) as object), restore };
@@ -525,6 +619,70 @@ const renamePerformer = defineCapability({
   },
 });
 
+// ---- looks (Character Caster): authored, journaled, undoable. Every field is optional, so one command can set a colour, a pose or all.
+
+const Hex = z.string().regex(HEX_PATTERN, HEX_HINT);
+const SetLookArgs = z.object({
+  skin: Hex.optional(),
+  hair: Hex.optional(),
+  shirt: Hex.optional(),
+  pants: Hex.optional(),
+  shoes: Hex.optional(),
+  hairStyle: z.enum(HAIR_STYLES).optional(),
+  headwear: z.enum(HEADWEAR).optional(),
+  glasses: z.boolean().optional(),
+  pose: z.enum(POSES).optional(),
+  notes: z.string().max(MAX_NOTES, `Notes can be at most ${MAX_NOTES} characters.`).optional(),
+});
+
+/** The look of a performer as the stage draws it: the authored one, else the default for its id and colour. */
+export function filmLook(view: StateView, id: string): Look {
+  return lookOf(filmState(view).looks as Readonly<Record<string, LookPatch>> | undefined, id, (view.entity(id)?.props['color'] as string | undefined) ?? FALLBACK_SHIRT);
+}
+
+const setLook = defineCapability({
+  id: 'set-look',
+  label: 'Set look',
+  source: 'Operator edit',
+  // The Character Caster widget is this command's form; a generic card form of ten optional fields would only get in the way.
+  card: false,
+  selection: { ...performerOnly, min: 1 },
+  argsSchema: SetLookArgs,
+  resolveArgs: ({ args }) => normaliseLook(args as LookPatch),
+  prerequisites: [
+    {
+      id: 'look-changes',
+      check: (c) => {
+        const parsed = SetLookArgs.safeParse(c.args);
+        if (!parsed.success) return true;
+        const patch = normaliseLook(parsed.data as LookPatch);
+        const bad = lookProblem(patch);
+        if (bad) return bad;
+        // Probing eligibility with empty args (the command card) must not show "nothing to change".
+        if (!Object.values(patch).some((v) => v !== undefined)) return true;
+        return c.command.entityIds.every((id) => lookUnchanged(filmLook(c.view, id), patch)) ? reasons.lookSame : true;
+      },
+    },
+  ],
+  execute: (ctx) => {
+    const patch = Object.fromEntries(Object.entries(ctx.args).filter(([, v]) => v !== undefined)) as LookPatch;
+    const looks: Record<string, Look> = {};
+    for (const id of ctx.command.entityIds) looks[id] = { ...filmLook(ctx.view, id), ...patch };
+    return { effects: [domainEffect('looks-set', { looks })] };
+  },
+  undo: (ctx) => {
+    const s = filmState(ctx.view);
+    const entry = s.history[ctx.commandId];
+    if (!entry?.looks) return reasons.undoNothing;
+    const name = nameOf(ctx.view);
+    const gone = ctx.command.entityIds.find((id) => !s.performerIds.includes(id));
+    if (gone) return reasons.undoGone(name(gone));
+    const later = ctx.command.entityIds.find((id) => (s.lookBy?.[id] ?? null) !== ctx.commandId);
+    if (later) return reasons.lookLater(name(later));
+    return [domainEffect('looks-restored', { targetCommandId: ctx.commandId })];
+  },
+});
+
 /** Timed content for the optional timeline widget (INV-009). Same shot model the viewport reads. */
 export const shotProvider: TimedContentProvider = {
   id: 'film-shot',
@@ -562,6 +720,22 @@ export const shotProviderWithDelete = {
     args: { shotId: SHOT_ID, performerId: trackId, cueId: keyframeId },
     origin: 'widget' as const,
   }),
+  /** The timeline widget shows the same "Export movie" button as the director camera (see `ExportableTimedContent`). */
+  export: movieExporter,
+  /** The timeline's "Auto keyframe" checkbox (see `AutoKeyTimedContent`). */
+  autoKey: {
+    label: 'Auto keyframe',
+    hint: 'On: sending a performer somewhere while the playhead is past 0 adds a keyframe at the playhead, and a "key here" dot appears on each selected performer to drag.',
+    subscribe: autoKey.subscribe,
+    state: autoKey.state,
+    set: autoKey.set,
+  },
+  /** Double-click a track, or "Add keyframe": a keyframe at this time where the performers already are, ready to drag. */
+  addKeyframe: (view: StateView, { trackIds, time }: { trackIds: readonly string[]; time: number }) => {
+    const s = filmState(view);
+    const at = quantisePoint(centroid(trackIds.map((id) => performerPositionAt(s, id, time))));
+    return { domain: FILM_DOMAIN, capability: 'place-at-playhead', entityIds: [...trackIds], target: { type: STAGE_POINT, x: at.x, y: at.y }, args: {}, shotTime: time, origin: 'widget' as const };
+  },
 } as TimedContentProvider;
 
 const PerformerParams = z.object({ name: NameField.default('').describe('Name (optional)') });
@@ -579,6 +753,8 @@ export function filmBase(): DomainRegistration {
       { type: 'performer-added', schema: z.object({ id: z.string(), x: z.number(), y: z.number(), seq: z.number().optional() }) },
       { type: 'performers-removed', schema: z.object({ ids: z.array(z.string()), undoOf: z.string().optional() }) },
       { type: 'performers-restored', schema: z.object({ restore: RestoreSchema }) },
+      { type: 'looks-set', schema: z.object({ looks: z.record(z.string(), z.record(z.string(), z.unknown())) }) },
+      { type: 'looks-restored', schema: z.object({ targetCommandId: z.string() }) },
     ],
     reduce,
     targetTypes: [{ id: STAGE_POINT, label: 'Stage point', schema: StagePointTarget }],
@@ -610,7 +786,7 @@ export function filmBase(): DomainRegistration {
       },
     ],
     entities: PERFORMERS.map((p) => ({ id: p.id, archetype: 'performer', label: p.label, props: { color: p.color } })),
-    capabilities: [move, placeAtPlayhead, retime, deleteCueCap, moveCue, setShotLength, addPerformer, removePerformer, renamePerformer],
+    capabilities: [move, placeAtPlayhead, retime, deleteCueCap, moveCue, setShotLength, addPerformer, removePerformer, renamePerformer, setLook],
     widgets: [{ id: 'timeline', title: 'Timeline', slot: 'timeline', provider: shotProviderWithDelete }],
   };
 }

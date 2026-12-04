@@ -4,7 +4,7 @@ import { shotPath } from './screenshot-path';
 /**
  * U1: a first-time user can tell how to select and direct units. Hint bar, command-card arming ("Move to…"), help panel and
  * the first-run panel are view state: nothing here is proven by pixels, and no command is issued by the help itself.
- * Screenshots (1440x900) go to .tmp/screenshots, or to docs/screenshots/u1-*.png when SAVE_SCREENSHOTS=1.
+ * Screenshots (1440x900) go to .tmp/screenshots, or to .crew/screenshots/u1-*.png when SAVE_SCREENSHOTS=1.
  */
 type Pt = { x: number; y: number };
 const dc = <T,>(page: Page, expr: string) => page.evaluate<T>(`window.__dc.${expr}`);
@@ -13,7 +13,7 @@ const center = async (page: Page, testId: string) => {
   return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
 };
 // shortcut: on the dev server, ~50% of Film page loads under parallel load never re-render after the stage is ready (reproduced on pristine HEAD,
-// see docs/work-log/done-u1.md "Unresolved flake"). The Film tests here assert DOM state, so they retry on a fresh page; upgrade when the flake is fixed.
+// see .crew/done-u1.md "Unresolved flake"). The Film tests here assert DOM state, so they retry on a fresh page; upgrade when the flake is fixed.
 test.describe.configure({ retries: 3 });
 const hint = (page: Page) => page.getByTestId('hint-bar');
 
@@ -74,7 +74,7 @@ test('the ? button reopens help with the domain line; Esc and × close it', asyn
   const cases = [
     ['film', 'Marks A, B and C'],
     ['crew', 'Run queue'],
-    ['aws', 'Reinforce to 3'],
+    ['aws', 'Set desired capacity to 3'],
   ] as const;
   for (const [id, text] of cases) {
     await page.getByTestId(`switch-${id}`).click();
@@ -209,7 +209,7 @@ test('Crew and AWS: domain hints, help line and screenshots at 1440x900', async 
   await expect(page.getByTestId('aws-battlefield')).toBeVisible();
   await expect(page.getByTestId('hint-bar')).toHaveAttribute('data-hint-kind', 'idle');
   await page.getByTestId('help-toggle').click();
-  await expect(page.getByTestId('help-domain')).toContainText('Reinforce to 3');
+  await expect(page.getByTestId('help-domain')).toContainText('Set desired capacity to 3');
   await page.screenshot({ path: shotPath('u1-aws-help') });
   await page.getByTestId('help-close').click();
 

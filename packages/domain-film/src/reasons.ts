@@ -44,4 +44,6 @@ export const reasons = {
   undoAddedEdited: (who: string) => `${who} was edited after being added. Undo those edits first.`,
   undoNoDetails: 'The performer details were not recorded, so this cannot be undone.',
   undoRenameLater: (who: string) => `${who} was renamed again after this. Undo that rename first.`,
+  lookSame: 'The selected performers already look like that; nothing to change.',
+  lookLater: (who: string) => `${who}'s look was changed again after this. Undo that change first.`,
 } as const;

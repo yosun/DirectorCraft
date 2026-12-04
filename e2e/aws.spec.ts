@@ -4,7 +4,7 @@ import { bodyPoint, boxSelectOriginals, dc, openAws, shot } from './aws-helpers'
 // AWSCraft column. Local simulator only. State is proven through window.__dc and data-* hooks, never canvas pixels.
 const ORIGINALS = ['ec2-1', 'ec2-2'];
 
-test('AWS demo: box-select, group 1, Reinforce to 3, 2 of 3 ready, 3 of 3 ready, recall, replay', async ({ page }) => {
+test('AWS demo: box-select, group 1, Set desired capacity to 3, 2 of 3 ready, 3 of 3 ready, recall, replay', async ({ page }) => {
   const external: string[] = [];
   page.on('pageerror', (e) => console.log('pageerror', e.message));
   await openAws(page);
@@ -25,12 +25,12 @@ test('AWS demo: box-select, group 1, Reinforce to 3, 2 of 3 ready, 3 of 3 ready,
   expect(vp.height / 900).toBeGreaterThan(0.55);
   for (const id of ['hud', 'minimap', 'portrait', 'inspector', 'command-card']) await expect(page.getByTestId(id)).toBeVisible();
 
-  // Idle before any Reinforce: no readiness text anywhere, in the HUD readout or in the world.
+  // Idle before any capacity change: no readiness text anywhere, in the HUD readout or in the world.
   await expect(page.getByTestId('aws-objective')).not.toContainText('ready');
   await expect(page.getByTestId('aws-fleet')).toHaveAttribute('data-objective', '');
   await expect(page.getByTestId('aws-battlefield')).toHaveAttribute('data-objective', '');
 
-  // Select and group: box-select the two original EC2 units, Ctrl+1.
+  // Select and group: box-select the two original EC2 instances, Ctrl+1.
   await boxSelectOriginals(page);
   await expect.poll(() => dc(page, (p) => p.selection().slice().sort())).toEqual(ORIGINALS);
   await expect(page.getByTestId('aws-body-ec2-1')).toHaveAttribute('data-selected', 'true');
@@ -45,12 +45,12 @@ test('AWS demo: box-select, group 1, Reinforce to 3, 2 of 3 ready, 3 of 3 ready,
   await page.keyboard.press('1');
   await expect.poll(() => dc(page, (p) => p.selection().slice().sort())).toEqual(ORIGINALS);
 
-  // Select the barracks and invoke Reinforce to 3 through its registered card.
-  const barracks = await bodyPoint(page, 'asg-barracks', 20);
-  await page.mouse.click(barracks.x, barracks.y);
+  // Select the Auto Scaling group and invoke Set desired capacity to 3 through its registered card.
+  const asg = await bodyPoint(page, 'asg-barracks', 20);
+  await page.mouse.click(asg.x, asg.y);
   await expect.poll(() => dc(page, (p) => p.selection())).toEqual(['asg-barracks']);
   await expect(page.getByTestId('inspector')).toHaveAttribute('data-entity-id', 'asg-barracks');
-  const card = page.getByTestId('card-reinforce');
+  const card = page.getByTestId('card-set-desired-capacity');
   await expect(card).toBeVisible();
   const before = await dc(page, (p) => p.stats());
   await card.click();
@@ -64,7 +64,7 @@ test('AWS demo: box-select, group 1, Reinforce to 3, 2 of 3 ready, 3 of 3 ready,
   await expect(fleet).toHaveAttribute('data-in-service', '2');
   await expect(fleet).toHaveAttribute('data-job-state', /requested|running/);
   await expect(page.getByTestId('result-source')).toHaveText('Local simulator');
-  await shot(page, 'aws-03-reinforce-requested');
+  await shot(page, 'aws-03-set-desired-capacity-requested');
   const afterCmd = await dc(page, (p) => p.stats());
   expect(afterCmd.jobsSubmitted - before.jobsSubmitted).toBe(1);
 
@@ -85,10 +85,10 @@ test('AWS demo: box-select, group 1, Reinforce to 3, 2 of 3 ready, 3 of 3 ready,
   expect(mid.ready).toHaveLength(2);
   await expect(page.getByTestId('aws-battlefield')).toHaveAttribute('data-objective', '2 of 3 ready');
 
-  // The new EC2 unit rolled out: a third distinct body in the world, deployed from the barracks.
-  const units = page.locator('[data-testid^="aws-body-"][data-kind="ec2"]');
-  await expect(units).toHaveCount(3);
-  const ids = await units.evaluateAll((els) => els.map((e) => e.getAttribute('data-entity-id')));
+  // The new EC2 instance rolled out: a third distinct body in the world, launched by the Auto Scaling group.
+  const instances = page.locator('[data-testid^="aws-body-"][data-kind="ec2"]');
+  await expect(instances).toHaveCount(3);
+  const ids = await instances.evaluateAll((els) => els.map((e) => e.getAttribute('data-entity-id')));
   expect(new Set(ids).size).toBe(3);
   const fresh = ids.find((i) => !ORIGINALS.includes(i!))!;
   await expect(page.getByTestId(`aws-body-${fresh}`)).toHaveAttribute('data-health', 'unknown');
@@ -109,7 +109,7 @@ test('AWS demo: box-select, group 1, Reinforce to 3, 2 of 3 ready, 3 of 3 ready,
   expect(probe.inService).toHaveLength(3);
   expect(probe.ready).toHaveLength(3);
 
-  // Group 1 still recalls exactly the two original ids (the new unit is not auto-added).
+  // Group 1 still recalls exactly the two original ids (the new instance is not auto-added).
   await page.mouse.click(empty.x + 330, empty.y + 20);
   await expect.poll(() => dc(page, (p) => p.selection())).toEqual([]);
   await page.keyboard.press('1');
@@ -129,15 +129,15 @@ test('AWS demo: box-select, group 1, Reinforce to 3, 2 of 3 ready, 3 of 3 ready,
 
 test('AWS: hover does not select, the typed shortcut equals the card', async ({ page }) => {
   await openAws(page);
-  const barracks = await bodyPoint(page, 'asg-barracks', 20);
-  await page.mouse.click(barracks.x, barracks.y);
+  const asg = await bodyPoint(page, 'asg-barracks', 20);
+  await page.mouse.click(asg.x, asg.y);
   await expect(page.getByTestId('aws-body-asg-barracks')).toHaveAttribute('data-selected', 'true');
-  // Hover feedback on a unit does not select it.
-  const u = await bodyPoint(page, 'ec2-1', 20);
-  await page.mouse.move(u.x, u.y);
+  // Hover feedback on an instance does not select it.
+  const hovered = await bodyPoint(page, 'ec2-1', 20);
+  await page.mouse.move(hovered.x, hovered.y);
   await expect(page.getByTestId('aws-body-ec2-1')).toHaveAttribute('data-selected', 'false');
   // Typed shortcut equals the card.
-  await page.getByTestId('shortcuts-input').fill('reinforce barracks to 3');
+  await page.getByTestId('shortcuts-input').fill('set desired capacity of storefront-asg to 3');
   await page.getByTestId('shortcuts-run').click();
   await expect(page.getByTestId('aws-fleet')).toHaveAttribute('data-requested', '3');
 });

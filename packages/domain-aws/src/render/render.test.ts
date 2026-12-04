@@ -4,11 +4,14 @@ import { describe, expect, it } from 'vitest';
 import { createCore, createCounterIds, createMemoryStore } from '@directorcraft/core';
 import { ID } from '../ids';
 import { registerAws } from '../index';
-import { createEngine, makeContract, place } from './engine';
+import { createEngine, makeContract, place, syncAnim } from './engine';
 import { fitCamera, project, unprojectAt } from './iso';
 import { ART_KEYS, awsArt } from './svgArt';
 import { buildScene } from './scene';
+import { mkAws, reinforce, tick } from '../testkit';
 import { screenToTile } from './map';
+import { buildWorld } from './world';
+import { acceptanceView } from './AcceptanceScene';
 
 const mk = () => createCore({ registrations: [registerAws()], clock: { now: () => 0 }, ids: createCounterIds(), store: createMemoryStore() });
 
@@ -22,7 +25,7 @@ describe('iso projection', () => {
       expect(t.y).toBeCloseTo(y, 6);
     }
     const p = project(cam, 9.5, 3.5, 10);
-    expect(screenToTile(cam, p.x, p.y).x).toBeCloseTo(9.5, 6);
+    expect(screenToTile(cam, buildWorld(mk().view()), p.x, p.y).x).toBeCloseTo(9.5, 6);
   });
 });
 
@@ -37,7 +40,7 @@ describe('renderer contract (headless, no DOM)', () => {
 
   it('draws bodies for the facilities and units, but not for subnets or zones', () => {
     const ids = scene.drawables.map((d) => d.id);
-    expect(ids).toEqual(expect.arrayContaining([ID.unit1, ID.unit2, ID.asg, ID.alb, ID.rds, ID.alias, ID.targetGroup, ID.listener, ID.launchTemplate, ID.region]));
+    expect(ids).toEqual(expect.arrayContaining([ID.unit1, ID.unit2, ID.asg, ID.alb, ID.rds, ID.alias, ID.targetGroup, ID.listener, ID.launchTemplate]));
     expect(ids).not.toContain(ID.subnetAPrivate);
   });
   it('edges are copied from the typed edges in state, none invented', () => {
@@ -80,4 +83,42 @@ describe('artwork and licence guard', () => {
     const dir = fileURLToPath(new URL('../../assets/official/', import.meta.url));
     expect(readdirSync(dir).filter((f) => /\.(svg|png|jpg|webp)$/i.test(f))).toEqual([]);
   });
+});
+
+describe('scene health of a unit the fleet rolls out', () => {
+  it('reads unknown while it is created, warming while its target is `initial`, healthy at the end', () => {
+    const { core } = mkAws();
+    const base = new Set(core.view().entities().map((e) => e.id));
+    expect(reinforce(core, 'r1').ok).toBe(true);
+    const fresh = () => core.view().entities().find((e) => !base.has(e.id) && e.archetype !== 'region');
+    const seen: string[] = [];
+    for (let i = 0; i < 12; i++) {
+      const e = fresh();
+      if (e) seen.push(`${core.view().domainState<{ health: Record<string, string> }>('aws').health[e.id] ?? '-'}:${buildScene(core.view()).byId.get(e.id)?.health}`);
+      if (!tick(core, `t${i}`).ok) break;
+    }
+    // the unit is first reported as `initial` by the fleet: the scene must say warming (not unknown), then healthy
+    expect(seen).toContain('initial:warming');
+    expect(seen.at(-1)).toBe('healthy:healthy');
+    expect(seen.filter((x) => x.startsWith('initial:')).every((x) => x === 'initial:warming')).toBe(true);
+  });
+});
+
+it('drives the Lambda machinery burst only from a new observed request ID', () => {
+  const base = buildScene(acceptanceView());
+  const fn = base.byId.get('fn')!;
+  const eng = createEngine();
+  const update = (invocationId: string, propsKey: string, time: number, motion = true) => {
+    const d = { ...fn, invocationId, propsKey };
+    syncAnim(eng, { ...base, drawables: [d], byId: new Map([[d.id, d]]) }, time, motion);
+  };
+  update('old', 'snapshot', 0);
+  expect(eng.anim.pulses).toHaveLength(0);
+  update('old', 'changed-config', 100);
+  expect(eng.anim.pulses.at(-1)?.invoked).toBe(false);
+  update('new', 'invoke-complete', 200);
+  expect(eng.anim.pulses.at(-1)).toMatchObject({ id: 'fn', invoked: true, start: 200 });
+  update('new', 'invoke-complete', 300);
+  update('another', 'reduced-motion', 400, false);
+  expect(eng.anim.pulses).toHaveLength(2);
 });

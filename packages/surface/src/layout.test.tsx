@@ -20,10 +20,10 @@ const mountRts = (options?: SurfaceOptions, sel: string[] = []) => {
   return { vs, root: screen.getByTestId('surface') };
 };
 
-describe('RTS layout (D3, G-RTS-146)', () => {
+describe('Real-time layout (D3, G-RTS-146)', () => {
   it('is on for a domain that registers surface options, off for one that does not, and `layout: stacked` opts out', () => {
     const a = mountRts();
-    expect(a.root.getAttribute('data-layout')).toBe('rts');
+    expect(a.root.getAttribute('data-layout')).toBe('realtime');
     cleanup();
     expect(mountRts({ layout: 'stacked' }).root.getAttribute('data-layout')).toBeNull();
     cleanup();
@@ -112,13 +112,13 @@ describe('RTS layout (D3, G-RTS-146)', () => {
 });
 
 describe('RTS layout CSS stays out of every other domain (pixel-neutral guard)', () => {
-  const css = readFileSync(join(__dirname, 'rts.css'), 'utf8');
-  const block = css.slice(css.lastIndexOf('/*', css.indexOf('RTS layout (D3')));
-  it('every selector after the layout banner is scoped to data-layout=rts (or is the toggle group, which only the layout renders)', () => {
+  const css = readFileSync(join(__dirname, 'realtime.css'), 'utf8');
+  const block = css.slice(css.lastIndexOf('/*', css.indexOf('Real-time layout (D3')));
+  it('every selector after the layout banner is scoped to data-layout=realtime (or is the toggle group, which only the layout renders)', () => {
     const stripped = block.replace(/\/\*[\s\S]*?\*\//g, '');
     const selectors = [...stripped.matchAll(/(?:^|[}{])\s*([^{}@]+?)\s*\{/g)].map((m) => m[1]!).flatMap((g) => g.split(/,(?![^(]*\))/).map((x) => x.trim())).filter(Boolean);
     expect(selectors.length).toBeGreaterThan(30);
-    const loose = selectors.filter((x) => !x.startsWith(".dc-surface[data-layout='rts']") && x !== '.dc-drawer-toggles');
+    const loose = selectors.filter((x) => !x.startsWith(".dc-surface[data-layout='realtime']") && x !== '.dc-drawer-toggles');
     expect(loose).toEqual([]);
   });
   it('the bottom band is capped at a quarter of the window and the phone layout is left stacked', () => {

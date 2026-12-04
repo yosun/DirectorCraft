@@ -1,14 +1,17 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { PLAIN_DOMAINS } from './host-domains';
 
 /** Accessibility: axe, zero serious or critical violations, each domain, both themes (production-bar X9, quality check 12). */
 const runAxe = (page: Page) => new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']).analyze();
 
-const DOMAINS = [
-  { id: 'film', ready: async (p: Page) => expect.poll(() => p.evaluate(() => (window as unknown as { __dc: { stageReady(): boolean } }).__dc.stageReady()), { timeout: 30_000 }).toBe(true) },
-  { id: 'crew', ready: async (p: Page) => expect(p.getByTestId('crew-map').or(p.locator('[data-testid^="crew-"]').first())).toBeVisible() },
-  { id: 'aws', ready: async (p: Page) => expect(p.getByTestId('aws-battlefield')).toBeVisible() },
-] as const;
+// Every non-RTS domain the host lists, read from apps/host/src/domains.ts. A domain with no entry here only has to show its surface.
+const READY: Record<string, (p: Page) => Promise<void>> = {
+  film: async (p) => expect.poll(() => p.evaluate(() => (window as unknown as { __dc: { stageReady(): boolean } }).__dc.stageReady()), { timeout: 30_000 }).toBe(true),
+  crew: async (p) => expect(p.getByTestId('crew-map').or(p.locator('[data-testid^="crew-"]').first())).toBeVisible(),
+  aws: async (p) => expect(p.getByTestId('aws-battlefield')).toBeVisible(),
+};
+const DOMAINS = PLAIN_DOMAINS.map((d) => ({ id: d.id, ready: READY[d.id] ?? (async (p: Page) => expect(p.getByRole('region', { name: `${d.label} control surface` })).toBeVisible()) }));
 const THEMES = [
   { id: 'skeleton-crew', label: 'Skeleton Crew' },
   { id: 'neutral', label: 'Neutral' },

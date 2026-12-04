@@ -3,6 +3,7 @@ import type { EntityArchetypeRegistration, PlacementPreview, Point, StateView } 
 import { art } from './art';
 import { ARCH, DOMAIN, OP } from './ids';
 import { SHORE, VPC_FOOTPRINT, WORLD, inRect, subnetAt } from './layout';
+import { bodyNear } from './world/layout';
 
 /**
  * S3 bucket name rules (R-j): 3-63 chars, lowercase letters, digits, hyphen, dot; alphanumeric at both ends; not IP-like.
@@ -55,9 +56,7 @@ export function previewBucket(point: Point, view: StateView, params: unknown): P
     if (problem) return { valid: false, reason: `Invalid bucket name: ${problem}` };
     if (duplicateBucket(view, name)) return { valid: false, reason: `Bucket name "${name}" is already taken` };
   }
-  if (view.entities({ archetype: ARCH.bucket }).some((b) => Math.hypot(Number(b.props['x']) - point.x, Number(b.props['y']) - point.y) < 1)) {
-    return { valid: false, reason: 'Another bucket stands here' };
-  }
+  if (bodyNear(view, point)) return { valid: false, reason: 'Another resource stands here' };
   return { valid: true };
 }
 

@@ -2,8 +2,9 @@ import type { Observation, StateView } from '@directorcraft/core';
 import { KIND, OP } from './ids';
 
 /**
- * The label a result or queue row shows for a command, with the real size in it (F1-30): "Reinforce to 4", never a fixed "3".
- * Pure. Core's capability label is static, so surfaces that can use this per-command text should (see docs/work-log/surface-requests.md).
+ * The label a result or queue row shows for a command, with the real size in it (F1-30): "Set desired capacity to 4", never a fixed "3".
+ * `reinforce`, `scale-in` and `terminate` are the legacy ids of journals written before R-v; they keep their old text.
+ * Pure. Core's capability label is static, so surfaces that can use this per-command text should (see .crew/surface-requests.md).
  */
 export function capacityLabel(capability: string, args?: unknown): string {
   const size = (args as { size?: unknown } | null | undefined)?.size;
@@ -15,6 +16,10 @@ export function capacityLabel(capability: string, args?: unknown): string {
       return n === null ? 'Scale in' : `Scale in to ${n}`;
     case 'terminate':
       return 'Terminate unit';
+    case 'set-desired-capacity':
+      return `Set desired capacity to ${n ?? 3}`;
+    case 'terminate-instance':
+      return 'Terminate instance in Auto Scaling group';
     default:
       return capability;
   }
@@ -30,7 +35,7 @@ export function stepText(o: Pick<Observation, 'kind' | 'payload'>): string {
       return 'Fleet membership changed';
     case KIND.health: {
       const states = Object.values(p.targets ?? {});
-      return states.includes('healthy') ? 'A unit passed its health check' : states.includes('initial') ? 'A unit is warming up' : 'A unit health reading changed';
+      return states.includes('healthy') ? 'An instance passed its health check' : states.includes('initial') ? 'An instance is warming up' : 'An instance health reading changed';
     }
     default:
       return 'Simulator step';

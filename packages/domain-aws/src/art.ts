@@ -1,11 +1,34 @@
 import type { ArtRef } from '@directorcraft/core';
-import * as render from './render';
+import { awsArt } from './render/svgArt';
+import { assetPack } from './render/pack';
+import { spriteUrl } from './render/sprites';
+import { assetIdOf, pictureFor, plateFor } from './ui/plate';
 
 /**
- * Archetype art {world, portrait, inspector}. G2 (renderer/assets) may export `awsArt: Record<archetypeKey, ArtRef>` from
- * `./render` with inline SVG, data: URIs or bundled URLs; keys are the art keys below. Until then the surface shows its
- * themed glyph fallback for these placeholder keys.
+ * Archetype art {world, portrait, inspector}.
+ * The portrait and inspector picture of a resource are the registry sprite when this build and asset pack carry it, else a neutral
+ * labelled plate: never the surface's skull. They are getters, so a sprite that finishes loading after registration is used the next
+ * time the surface draws (the load starts here, at registration).
  */
-const provided = (render as Record<string, unknown>)['awsArt'] as Record<string, ArtRef> | undefined;
+const provided: Readonly<Record<string, ArtRef>> = awsArt;
 
-export const art = (key: string): ArtRef => provided?.[key] ?? { world: `aws:${key}:world`, portrait: `aws:${key}:portrait`, inspector: `aws:${key}:inspector` };
+export const art = (key: string): ArtRef => {
+  const base = provided[key];
+  const id = assetIdOf(key);
+  spriteUrl(id);
+  return {
+    get world() {
+      const pack = assetPack.get();
+      const cutout = pack === 'industrial' || pack === 'classic-study' ? spriteUrl(id) : undefined;
+      return cutout ?? base?.world ?? plateFor(key);
+    },
+    get portrait() {
+      return pictureFor(key);
+    },
+    get inspector() {
+      const pack = assetPack.get();
+      if ((pack === 'industrial' || pack === 'classic-study') && spriteUrl(id)) return pictureFor(key);
+      return base?.inspector ?? pictureFor(key);
+    },
+  };
+};

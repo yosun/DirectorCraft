@@ -1,5 +1,29 @@
-.host-loading { padding: 24px; color: #aaa; }
-.host-error { margin: 24px; padding: 12px 16px; max-width: 520px; border: 1px solid #a55; background: #2a1818; border-radius: 4px; }
-.host-error button { font: inherit; padding: 3px 10px; cursor: pointer; background: #2a2a2a; color: #eee; border: 1px solid #555; border-radius: 4px; }
-/* Fixed overlay: appearing never shifts the surface layout. */
-.host-storage-banner { position: fixed; left: 8px; right: 8px; bottom: 8px; z-index: 1000; padding: 8px 12px; background: #5a3b00; color: #ffe2a8; border: 1px solid #a8761c; border-radius: 4px; }
+.host-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 220px;
+  height: 100%;
+  color: var(--host-dim);
+  font-size: 15px;
+  font-weight: 550;
+}
+.host-loading::before {
+  content: '';
+  width: 22px;
+  height: 24px;
+  background: url('/directorcraft.svg') center / contain no-repeat;
+}
+.host-error {
+  margin: clamp(16px, 4vw, 52px) auto;
+  padding: 16px 20px;
+  box-sizing: border-box;
+  width: min(520px, calc(100% - 24px));
+  border: 1px solid var(--host-line);
+  border-top: 3px solid var(--host-bad);
+  background: var(--host-panel);
+  border-radius: 5px;
+}
+.host-error p:first-child { margin-top: 0; font-size: 16px; font-weight: 600; }
+.host-error button + button { margin-left: 6px; }

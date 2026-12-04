@@ -1,10 +1,14 @@
 import { createCore, createMemoryStore, createStorageStore, JOURNAL_VERSION, type Core } from '@directorcraft/core';
 import { createSurfaceFixtureDomain, createSurfaceViewState, DirectorSurface, THEME_IDS, type SurfaceViewState, type ThemeId } from '@directorcraft/surface';
-import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState, type ComponentType, type ReactNode } from 'react';
+import { accountWanted, onAccountWanted, wantAccount } from './account/bridge';
+import { NOT_CONFIGURED_WORDS, platformConfig } from './account/config';
 import { DOMAINS, type DomainEntry, type RegisterFactory } from './domains';
 import { seededIds } from './ids';
 import { Loadable } from './Loadable';
 import { clearDomainStorage, downloadText, readHostPrefs, readRawStored, readSavedView, writeHostPrefs, writeSavedView } from './persist';
+import { Drawer } from './rts/Drawer';
+import type { HostedAccess } from './rts/artStudio';
 import { hashWarning, onRtsRequest, sessions, type RtsSession } from './rts/registry';
 import { StorageBanner, useStorageHealth } from './StorageBanner';
 import type { PendingLoad } from './rts/RtsDialogs';
@@ -23,6 +27,35 @@ const entries = (): readonly DomainEntry[] => (FIXTURE_ENABLED && new URLSearchP
 const FilesDrawer = lazy(() => import('./rts/RtsDialogs').then((m) => ({ default: m.FilesDrawer })));
 const LoadConfirm = lazy(() => import('./rts/RtsDialogs').then((m) => ({ default: m.LoadConfirm })));
 const ArtDrawer = lazy(() => import('./rts/ArtDrawer'));
+// Accounts are one more chunk, loaded only when the person opens Account or chooses Hosted in the Art Studio. It holds Clerk. The default page never imports it.
+// The account add-on is optional: a checkout without `account/AccountRoot.tsx` (the public repository) builds and runs with accounts off,
+// exactly like a build with no publishable key.
+interface AccountRootProps {
+  readonly publishableKey: string;
+  readonly apiBase: string;
+  readonly open: boolean;
+  readonly onClose: () => void;
+  readonly returnedFrom?: 'success' | 'cancelled' | undefined;
+}
+const loadAccountRoot = import.meta.glob<{ default: ComponentType<AccountRootProps> }>('./account/AccountRoot.tsx')['./account/AccountRoot.tsx'];
+const AccountRoot = loadAccountRoot ? lazy(loadAccountRoot) : undefined;
+
+/**
+ * Where Stripe (`?checkout=success|cancelled`) and the sign-in service (`?account=open`) send a person back to. Read once, then removed from the
+ * address. Either one means "show the Account panel".
+ */
+function readAccountReturn(): { checkout: 'success' | 'cancelled' | undefined; open: boolean } {
+  const q = new URLSearchParams(location.search);
+  const v = q.get('checkout');
+  const checkout = v === 'success' || v === 'cancelled' ? v : undefined;
+  const open = checkout !== undefined || q.get('account') === 'open';
+  if (!open) return { checkout: undefined, open: false };
+  q.delete('checkout');
+  q.delete('account');
+  const rest = q.toString();
+  history.replaceState(history.state, '', `${location.pathname}${rest ? `?${rest}` : ''}${location.hash}`);
+  return { checkout, open };
+}
 
 /** Loaded with the first RTS domain; the surface of an RTS domain is only rendered after this exists. */
 let rtsMods: { session: typeof import('./rts/session'); Gate: typeof import('./rts/RtsGate').RtsGate } | undefined;
@@ -190,7 +223,11 @@ export function App() {
   const [prefs] = useState(() =>
     readHostPrefs(storage(), list.map((d) => d.id), THEME_IDS),
   );
-  const [active, setActive] = useState(prefs.domain ?? list[0]!.id);
+  // `?domain=<id>` opens that domain directly (a link to AWSCraft never downloads FilmCraft's three.js); otherwise the last one used, else the first.
+  const [active, setActive] = useState(() => {
+    const linked = new URLSearchParams(location.search).get('domain');
+    return linked && list.some((d) => d.id === linked) ? linked : (prefs.domain ?? list[0]!.id);
+  });
   const [theme, setTheme] = useState<ThemeId>((prefs.theme as ThemeId | undefined) ?? 'skeleton-crew');
   const entry = list.find((d) => d.id === active) ?? list[0]!;
   const [epochs, setEpochs] = useState<Record<string, number>>({});
@@ -198,7 +235,39 @@ export function App() {
   const [pending, setPending] = useState<PendingLoad | null>(null);
   const [notices, setNotices] = useState<Record<string, string>>({});
   const [, setOpened] = useState(0);
+  // A domain may replace the footer's provenance line while it holds a verified live result (CrewCraft Live; X12). Null keeps the default.
+  const [provenance, setProvenance] = useState<Record<string, { label: string; why: string } | undefined>>({});
+  useEffect(() => {
+    const on = (e: Event) => {
+      const d = (e as CustomEvent<{ domain?: unknown; label?: unknown; why?: unknown }>).detail;
+      if (!d || typeof d.domain !== 'string') return;
+      const next = typeof d.label === 'string' && typeof d.why === 'string' ? { label: d.label, why: d.why } : undefined;
+      setProvenance((p) => ({ ...p, [d.domain as string]: next }));
+    };
+    window.addEventListener('dc:provenance', on);
+    return () => window.removeEventListener('dc:provenance', on);
+  }, []);
   const [resetRequest, setResetRequest] = useState(0);
+  const cfg = useMemo(() => {
+    const c = platformConfig();
+    return AccountRoot ? c : { ...c, publishableKey: undefined };
+  }, []);
+  const [returned] = useState(() => (cfg.publishableKey ? readAccountReturn() : { checkout: undefined, open: false }));
+  const [accountOpen, setAccountOpen] = useState(returned.open);
+  const [accountOn, setAccountOn] = useState(() => returned.open || accountWanted());
+  useEffect(() => onAccountWanted(() => setAccountOn(true)), []);
+  const hosted = useMemo<HostedAccess>(
+    () => ({
+      configured: cfg.publishableKey !== undefined,
+      connect: () => wantAccount(),
+      openAccount: () => {
+        setDrawer(null);
+        setAccountOn(true);
+        setAccountOpen(true);
+      },
+    }),
+    [cfg.publishableKey],
+  );
   const bump = (id: string) => setEpochs((e) => ({ ...e, [id]: (e[id] ?? 0) + 1 }));
   const notify = (id: string, text: string | undefined) =>
     setNotices((n) => {
@@ -269,33 +338,37 @@ export function App() {
     <main className="host" data-testid="host" data-domain={entry.id} data-theme-id={theme}>
       <a className="skip-link" href="#dc-map" data-testid="skip-map" onClick={skipTo('dc-map')}>Skip to the map</a>
       <a className="skip-link" href="#dc-entities-toggle" data-testid="skip-entities" onClick={skipTo('dc-entities-toggle')}>Skip to the entity list</a>
-      <nav aria-label="Domain switcher">
-        {list.map((d) => (
-          <button key={d.id} data-testid={`switch-${d.id}`} aria-pressed={d.id === entry.id} onClick={() => setActive(d.id)}>
-            {d.label}
-          </button>
-        ))}
-        {rtsSession && (
-          <span className="rts-tools" role="group" aria-label={`${entry.label} tools`}>
-            <button type="button" data-testid="open-files" aria-haspopup="dialog" onClick={() => setDrawer('files')}>
-              Saved games
+      <header className="host-header">
+        <h1 className="host-wordmark"><img src="/directorcraft.svg" width="28" height="30" alt="" />DirectorCraft</h1>
+        <nav className="host-domains" aria-label="Domain switcher">
+          {list.map((d) => (
+            <button key={d.id} type="button" data-testid={`switch-${d.id}`} aria-pressed={d.id === entry.id} onClick={() => setActive(d.id)}>
+              {d.label}
             </button>
-            <button type="button" data-testid="open-art" aria-haspopup="dialog" onClick={() => setDrawer('art')}>
-              Art Studio
-            </button>
-          </span>
+          ))}
+        </nav>
+        {(rtsSession || cfg.publishableKey) && (
+          <div className="host-tools">
+            {rtsSession && (
+              <span className="rts-tools" role="group" aria-label={`${entry.label} tools`}>
+                <button type="button" data-testid="open-files" aria-haspopup="dialog" onClick={() => setDrawer('files')}>Saved games</button>
+                <button type="button" data-testid="open-art" aria-haspopup="dialog" onClick={() => setDrawer('art')}>Art Studio</button>
+              </span>
+            )}
+            {cfg.publishableKey && (
+              <button type="button" data-testid="open-account" aria-haspopup="dialog" onClick={hosted.openAccount}>Account</button>
+            )}
+          </div>
         )}
-        <span className="spacer" />
-        <span data-testid="theme-switch" role="group" aria-label="Theme">
+        <span className="host-theme" data-testid="theme-switch" role="group" aria-label="Theme">
           {THEME_IDS.map((t) => (
-            <button key={t} data-testid={`theme-${t}`} aria-pressed={t === theme} onClick={() => setTheme(t)}>
-              {THEME_LABEL[t]}
+            <button key={t} type="button" data-testid={`theme-${t}`} title={THEME_LABEL[t]} aria-label={THEME_LABEL[t]} aria-pressed={t === theme} onClick={() => setTheme(t)}>
+              <span className="host-swatch" data-appearance={t} aria-hidden="true" />
+              <span className="host-theme-name">{THEME_LABEL[t]}</span>
             </button>
           ))}
         </span>
-        <span className="status" data-testid="live-kiro-status">Live Kiro: not verified</span>
-        <span className="status" data-testid="live-kiro-why">No Kiro gateway has returned a verified result, so every result is from the Local simulator.</span>
-      </nav>
+      </header>
       <section className="body" data-testid="domain-body">
         <Loadable
           key={`${entry.id}:${epochs[entry.id] ?? 0}`}
@@ -311,18 +384,32 @@ export function App() {
             return (
               <>
                 <Banner core={core} domain={entry.id} {...(retry ? { onRetry: retry } : {})} />
-                {s && rtsMods ? <rtsMods.Gate session={s}>{(tick) => surfaceFor(core, tick)}</rtsMods.Gate> : surfaceFor(core)}
+                {s && rtsMods ? <rtsMods.Gate session={s} viewState={viewStateFor(entry.id)}>{(tick) => surfaceFor(core, tick)}</rtsMods.Gate> : surfaceFor(core)}
               </>
             );
           }}
         </Loadable>
       </section>
+      <footer className="host-provenance">
+        <span className="host-source" data-testid="live-kiro-status">{provenance[entry.id]?.label ?? 'Live Kiro: not verified'}</span>
+        <span data-testid="live-kiro-why">{provenance[entry.id]?.why ?? 'No Kiro gateway has returned a verified result, so every result is from the Local simulator.'}</span>
+      </footer>
       {notices[entry.id] && <HostNotice text={notices[entry.id]!} onDismiss={() => notify(entry.id, undefined)} />}
       <Suspense fallback={null}>
         {rtsSession && drawer === 'files' && <FilesDrawer session={rtsSession} label={entry.label} onClose={() => setDrawer(null)} onPick={(p) => setPending(p)} />}
-        {rtsSession && drawer === 'art' && <ArtDrawer session={rtsSession} onClose={() => setDrawer(null)} />}
+        {rtsSession && drawer === 'art' && <ArtDrawer session={rtsSession} hosted={hosted} onClose={() => setDrawer(null)} />}
         {rtsSession && pending && <LoadConfirm session={rtsSession} label={entry.label} pending={pending} onCancel={() => setPending(null)} onConfirm={() => applyLoad(entry.id, pending.save)} />}
       </Suspense>
+      {accountOpen && !cfg.publishableKey && (
+        <Drawer title="Account" onClose={() => setAccountOpen(false)} testId="account-drawer">
+          <p className="host-note" data-testid="account-not-configured">{NOT_CONFIGURED_WORDS}</p>
+        </Drawer>
+      )}
+      {accountOn && cfg.publishableKey && AccountRoot && (
+        <Suspense fallback={accountOpen ? <div role="status" className="host-notice">Loading the account tools.</div> : null}>
+          <AccountRoot publishableKey={cfg.publishableKey} apiBase={cfg.apiBase} open={accountOpen} onClose={() => setAccountOpen(false)} returnedFrom={returned.checkout} />
+        </Suspense>
+      )}
     </main>
   );
 }

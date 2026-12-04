@@ -6,6 +6,12 @@ dist
 *.tsbuildinfo
 test-results
 playwright-report
+# secrets: Clerk, Stripe and fal keys live only in these files, never in git
+.env
+.env.*
+!.env.example
+.dev.vars
+platform-local/
 # infra: CDK synth output and deployment outputs (the manifest holds account and resource identifiers, so it stays local)
 infra/cdk.out
 infra/out

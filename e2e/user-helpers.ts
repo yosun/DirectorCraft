@@ -7,7 +7,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
  * `scripts/check-no-driving.mjs` fails any task-*.spec.ts or first-run.spec.ts that drives the page another way.
  */
 export type Pt = { x: number; y: number };
-export type Domain = 'FilmCraft' | 'CrewCraft' | 'AWSCraft';
+export type Domain = 'FilmCraft' | 'CrewCraft' | 'AWSCraft' | 'IncidentCraft';
 
 /** Words that must never reach a user: internal reason codes and rendering accidents. */
 export const FORBIDDEN_VISIBLE = /\bno-op\b|\bno-target\b|\bineligible\b|<\/?code>|\[object Object\]|\bundefined\b|\bNaN\b/;
@@ -152,7 +152,7 @@ export async function startSkirmish(page: Page, c: SetupChoices = {}) {
   await dlg.getByRole('button', { name: 'Start skirmish' }).click();
   await expect(dlg).toHaveCount(0);
   await expect(page.getByRole('timer')).toBeVisible();
-  await expect.poll(async () => (await rtsProbe(page)).tick, { timeout: 20_000 }).toBeGreaterThan(0);
+  await expect.poll(async () => (await rtsProbe(page)).tick, { timeout: 45_000 }).toBeGreaterThan(0); // 3D under software WebGL and a busy machine starts slowly
 }
 
 /** The game is running after the setup dialog closed (the clock is shown and the engine has ticked). Reads only. */
@@ -214,12 +214,12 @@ export async function ghostText(page: Page): Promise<string> {
   return rows.join(' ').trim();
 }
 /** Hover points around a centre until the ghost reads valid (real pointer moves, read from the on-screen sentence). */
-export async function findBuildSpot(page: Page, around: readonly [number, number], radiusTiles = 8, skip: Pt[] = []): Promise<Pt> {
+export async function findBuildSpot(page: Page, around: readonly [number, number], radiusTiles = 8, skip: Pt[] = [], aim: (page: Page, w: readonly [number, number]) => Promise<Pt> = worldPx): Promise<Pt> {
   const seen = new Set<string>();
   for (let r = 2.5; r <= radiusTiles; r += 1) {
     for (let a = 0; a < 16; a++) {
       const w: [number, number] = [around[0] + r * Math.cos((a / 16) * Math.PI * 2), around[1] + r * Math.sin((a / 16) * Math.PI * 2)];
-      const p = await worldPx(page, w);
+      const p = await aim(page, w);
       const box = await rtsMap(page).boundingBox();
       if (!box || p.x < box.x + 80 || p.x > box.x + box.width - 80 || p.y < box.y + 60 || p.y > box.y + box.height - 40) continue; // edge scrolling lives at the border
       if (skip.some((s) => Math.hypot(s.x - p.x, s.y - p.y) < 80)) continue;
@@ -251,4 +251,59 @@ export async function openDrawer(page: Page, name: 'Orders' | 'Queue' | 'Units' 
   const b = page.getByRole('group', { name: 'Panels' }).getByRole('button', { name, exact: true });
   if ((await b.getAttribute('aria-pressed')) !== 'true') await pointerClick(page, b);
   await expect(b).toHaveAttribute('aria-pressed', 'true');
+}
+
+// ------------------------------------------------------------------------------------------------------------------ RTS 3D (W6)
+// The suite's default storage state pins the RTS view to 2D (`dc:rts-view`='2d' in playwright.config.ts) because the helpers above aim with the
+// 2D pixel maths. A spec that builds its own state (empty storage, a fresh context) uses `rtsStorage`; a spec for the default 3D view asks for `view: null`.
+
+/** The origin the suite talks to, the way playwright.config.ts picks it. */
+export const appOrigin = (): string => new URL(process.env.BASE_URL ?? `http://localhost:${Number(process.env.E2E_PORT) || (process.env.PROD === '1' ? 5301 : 5300)}`).origin;
+/** A storage state for a spec or a fresh context: help dismissed (default) and the RTS view pinned (`'2d'` default, `'3d'`, or `null` for the app's own default). */
+export function rtsStorage(o: { helpSeen?: boolean; view?: '2d' | '3d' | null } = {}) {
+  const view = o.view === undefined ? '2d' : o.view;
+  const localStorage: { name: string; value: string }[] = [];
+  if (o.helpSeen ?? true) localStorage.push({ name: 'dc:help-seen', value: '1' });
+  if (view) localStorage.push({ name: 'dc:rts-view', value: view });
+  return { cookies: [], origins: localStorage.length ? [{ origin: appOrigin(), localStorage }] : [] };
+}
+
+export type RtsMode = 'rts-webgl' | 'rts-canvas';
+/** Which renderer draws the map now: the `data-renderer` of the battlefield root. */
+export const rtsRenderer = (page: Page) => page.getByTestId('rts-battlefield').getAttribute('data-renderer') as Promise<RtsMode | null>;
+/** The 2D/3D switch button in the map controls (shows the mode it switches TO). */
+export const viewToggle = (page: Page) => page.getByTestId('rts-view-toggle');
+
+/**
+ * Where a world point (tiles) is on screen in the 3D view, from the renderer's own read-only projection hook (`root.__rts3d.toViewport`).
+ * The point is in CSS px of the battlefield root, so the root's box is added. In 2D mode use `worldPx`.
+ */
+export async function worldPx3d(page: Page, w: readonly [number, number]): Promise<Pt> {
+  const root = page.getByTestId('rts-battlefield');
+  const box = await root.boundingBox();
+  if (!box) throw new Error('the 3D map is not visible');
+  const v = await root.evaluate((el, p) => {
+    const hook = (el as unknown as { __rts3d?: { toViewport(x: number, y: number): { x: number; y: number } } }).__rts3d;
+    return hook ? hook.toViewport(p[0], p[1]) : null;
+  }, [w[0], w[1]] as [number, number]);
+  if (!v) throw new Error('no __rts3d hook on the battlefield: the map is not in 3D mode');
+  return { x: box.x + v.x, y: box.y + v.y };
+}
+/** The world point (tiles) under a screen point in the 3D view (read-only `__rts3d.toWorld`). */
+export async function pxToWorld3d(page: Page, p: Pt): Promise<[number, number]> {
+  const root = page.getByTestId('rts-battlefield');
+  const box = await root.boundingBox();
+  if (!box) throw new Error('the 3D map is not visible');
+  const w = await root.evaluate((el, q) => {
+    const hook = (el as unknown as { __rts3d?: { toWorld(x: number, y: number): { x: number; y: number } } }).__rts3d;
+    return hook ? hook.toWorld(q[0], q[1]) : null;
+  }, [p.x - box.x, p.y - box.y] as [number, number]);
+  if (!w) throw new Error('no __rts3d hook on the battlefield: the map is not in 3D mode');
+  return [w.x, w.y];
+}
+/** Draw-call and triangle counts of the last 3D frame (`renderer.info`), read only. */
+export const glInfo3d = (page: Page) => page.getByTestId('rts-battlefield').evaluate((el) => (el as unknown as { __rts3d?: { info(): { calls: number; triangles: number } | null } }).__rts3d?.info() ?? null);
+export const clickAtWorld3d = async (page: Page, w: readonly [number, number], button: 'left' | 'right' = 'left') => clickAt(page, await worldPx3d(page, w), button);
+export async function dragBoxWorld3d(page: Page, a: readonly [number, number], b: readonly [number, number]) {
+  await dragBox(page, await worldPx3d(page, a), await worldPx3d(page, b));
 }

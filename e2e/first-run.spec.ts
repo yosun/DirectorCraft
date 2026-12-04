@@ -86,9 +86,9 @@ test.describe('first run: CrewCraft', () => {
     await expect(page.getByRole('button', { name: /^Assign documents.*Select a unit first/ })).toBeVisible();
     // Documents: the panel offers fixture documents
     await page.getByRole('button', { name: 'Supply fixture documents' }).click();
-    // Select: drag a box around W1, W2 and W3 on the map
+    // Select: drag a box around W1, W2 and W3 on the map. Each name plate sits under its ghost, so the box reaches up past the plates to the ghosts.
     const w = await Promise.all(['W1', 'W2', 'W3'].map((n) => centreOf(projectMap.getByText(n, { exact: true }))));
-    await dragBox(page, { x: Math.min(...w.map((p) => p.x)) - 30, y: Math.min(...w.map((p) => p.y)) - 25 }, { x: Math.max(...w.map((p) => p.x)) + 30, y: Math.max(...w.map((p) => p.y)) + 25 });
+    await dragBox(page, { x: Math.min(...w.map((p) => p.x)) - 30, y: Math.min(...w.map((p) => p.y)) - 75 }, { x: Math.max(...w.map((p) => p.x)) + 30, y: Math.max(...w.map((p) => p.y)) + 25 });
     await expect(page.getByText('3 selected', { exact: true })).toBeVisible();
     // Command: right-click the Report hall, as the help says
     await clickAt(page, await centreOf(projectMap.getByText('Report', { exact: true })), 'right');
@@ -119,26 +119,26 @@ test.describe('first run: CrewCraft', () => {
 });
 
 test.describe('first run: AWSCraft', () => {
-  test('select the Auto Scaling barracks, Reinforce to 3, and read the readiness labels as the fleet fills', async ({ page }) => {
+  test('select the Auto Scaling group, Set desired capacity to 3, and read the readiness labels as the fleet fills', async ({ page }) => {
     await openDomain(page, 'AWSCraft');
-    await readAndDismissHelp(page, /Reinforce to 3/);
+    await readAndDismissHelp(page, /Set desired capacity to 3/);
     // Nothing is claimed ready before anything runs
     await expect(page.getByText('Idle: no fleet change in progress')).toBeVisible();
     await expect(page.getByText(/\d of \d ready/)).toHaveCount(0);
-    // The help names the Barracks (Auto Scaling group); its marker is on the map
-    const barracks = page.getByRole('img', { name: /Barracks \(Auto Scaling\)$/ });
-    await expect(barracks).toBeVisible({ timeout: 15_000 });
-    // Reinforce is unavailable until something is selected, and its name says why
-    await expect(page.getByRole('button', { name: /^Reinforce to 3.*Select an Auto Scaling Group first/ })).toBeVisible();
-    await clickAt(page, await centreOf(barracks));
-    await expect(page.getByRole('button', { name: /^Reinforce to 3/ }).first()).toBeEnabled();
+    // The help names the Auto Scaling group; its marker is on the map
+    const asg = page.getByRole('img', { name: /storefront-asg$/ });
+    await expect(asg).toBeVisible({ timeout: 15_000 });
+    // Set desired capacity is unavailable until something is selected, and its name says why
+    await expect(page.getByRole('button', { name: /^Set desired capacity to 3.*Select an Auto Scaling Group/ })).toBeVisible();
+    await clickAt(page, await centreOf(asg));
+    await expect(page.getByRole('button', { name: /^Set desired capacity to 3/ }).first()).toBeEnabled();
     // The card says it cannot be undone before it runs
     await expect(page.getByText('Cannot be undone').first()).toBeVisible();
-    await page.getByRole('button', { name: /^Reinforce to 3/ }).click();
+    await page.getByRole('button', { name: /^Set desired capacity to 3/ }).click();
     // Requested 3, two in service: the label states what it counts and never says "N of 3 ready"
     await expect(page.getByText('2 healthy of 3 requested, 2 in service')).toBeVisible();
     await expect(page.getByText(/\d of 3 ready/)).toHaveCount(0);
-    // Step the simulator clock; whenever "N of 3 ready" is on screen, three units are in service
+    // Step the simulator clock; whenever "N of 3 ready" is on screen, three instances are in service
     type Aws = { aws(): { inService: string[]; ready: string[]; converged: boolean } };
     const step = page.getByRole('button', { name: 'Step', exact: true });
     const seen = new Set<string>();

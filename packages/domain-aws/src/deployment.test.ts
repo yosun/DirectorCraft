@@ -61,7 +61,8 @@ describe('the mapping uses the existing AWSCraft ontology, not a parallel one', 
   it('registers the distribution archetype and the serves relationship in the AWS domain model', () => {
     expect(archetypes.map((a) => a.id)).toContain(ARCH.distribution);
     const serves = relationships.find((r) => r.type === 'serves');
-    expect(serves).toMatchObject({ from: [ARCH.distribution], to: [ARCH.bucket] });
+    expect(serves?.from).toContain(ARCH.distribution);
+    expect(serves?.to).toContain(ARCH.bucket);
   });
 
   it('only emits edges whose endpoints the relationship registrations allow', () => {

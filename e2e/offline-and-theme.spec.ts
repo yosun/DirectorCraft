@@ -133,7 +133,7 @@ test('offline: all three domains load with zero cross-origin requests, then keep
   await page.getByTestId('switch-aws').click();
   await expect(page.getByTestId('aws-battlefield')).toBeVisible();
   await selectBarracks(page);
-  await page.getByTestId('card-reinforce').click();
+  await page.getByTestId('card-set-desired-capacity').click();
   await expect(page.getByTestId('aws-fleet')).toHaveAttribute('data-requested', '3');
   await page.getByTestId('switch-crew').click();
   await expect(page.getByTestId('crew-map')).toBeVisible();
@@ -202,13 +202,13 @@ test('theme: Crew keeps selection, group, supplied documents and the three queue
   await expect(page.locator('[data-testid=crew-queue-row][data-state=confirmed]')).toHaveCount(3);
 });
 
-test('theme: AWS keeps selection, group 1 and the open Reinforce job (requested 3 vs observed desired 2)', async ({ page }) => {
+test('theme: AWS keeps selection, group 1 and the open capacity job (requested 3 vs observed desired 2)', async ({ page }) => {
   await openAws(page);
   await boxSelectOriginals(page);
   await page.keyboard.press('Control+1');
   await expect.poll(() => dc(page, 'groups()["1"]')).toEqual(['ec2-1', 'ec2-2']);
   await selectBarracks(page);
-  await page.getByTestId('card-reinforce').click();
+  await page.getByTestId('card-set-desired-capacity').click();
   const fleet = page.getByTestId('aws-fleet');
   await expect(fleet).toHaveAttribute('data-requested', '3');
   await page.getByTestId('aws-clock-step').click(); // desired 3
@@ -291,15 +291,15 @@ test('shortcuts: Crew "assign group 1 to report" is labeled command shortcuts an
   expect(b.hash).toBe(a.hash);
 });
 
-test('shortcuts: AWS "reinforce barracks to 3" is labeled command shortcuts and equals the card payload', async ({ browser }) => {
+test('shortcuts: AWS "set desired capacity of storefront-asg to 3" is labeled command shortcuts and equals the card payload', async ({ browser }) => {
   const run = (mode: 'card' | 'typed') =>
     viaFresh(browser, async (page) => {
       await openAws(page);
       await selectBarracks(page);
       await expect(page.getByTestId('shortcuts-label')).toContainText('Command shortcuts');
-      if (mode === 'card') await page.getByTestId('card-reinforce').click();
+      if (mode === 'card') await page.getByTestId('card-set-desired-capacity').click();
       else {
-        await page.getByTestId('shortcuts-input').fill('reinforce barracks to 3');
+        await page.getByTestId('shortcuts-input').fill('set desired capacity of storefront-asg to 3');
         await page.getByTestId('shortcuts-run').click();
         await expect(page.getByTestId('result')).toHaveAttribute('data-origin', 'typed');
       }
@@ -326,7 +326,7 @@ test('reload: Film replays blocking with zero jobs/adapter calls; the next comma
   await page.reload();
   await page.getByTestId('switch-film').click();
   await expect(page.getByTestId('film-canvas')).toBeVisible();
-  // no stageReady wait here: no hit-testing after reload, and adding it makes the next typed fill intermittently come back empty (see docs/work-log/done-j.md)
+  // no stageReady wait here: no hit-testing after reload, and adding it makes the next typed fill intermittently come back empty (see .crew/done-j.md)
   expect(await dc(page, 'stats()')).toEqual(zero);
   expect(await commandIds(page)).toEqual(idsBefore);
   expect(await dc(page, 'shotPositionAt("perf-2", 4)')).toEqual(end);
@@ -371,7 +371,7 @@ test('reload: Crew replays the queue with zero new submissions; the next command
 test('reload: AWS replays observations with zero capacity writes; the next command has a fresh id', async ({ page }) => {
   await openAws(page);
   await selectBarracks(page);
-  await page.getByTestId('card-reinforce').click();
+  await page.getByTestId('card-set-desired-capacity').click();
   const step = page.getByTestId('aws-clock-step');
   const fleet = page.getByTestId('aws-fleet');
   for (let i = 0; i < 4; i++) await step.click();
@@ -384,9 +384,9 @@ test('reload: AWS replays observations with zero capacity writes; the next comma
   expect(await dc(page, 'stats()')).toEqual(zero);
   expect(await commandIds(page)).toEqual(idsBefore);
   expect(await dc(page, 'aws()')).toEqual(stateBefore);
-  // next command after reload: Reinforce to 4 (fleet maximum) gets a fresh id and does submit work
+  // next command after reload: set desired capacity to 4 (the group's maximum) gets a fresh id and does submit work
   await selectBarracks(page);
-  await page.getByTestId('shortcuts-input').fill('reinforce barracks to 4');
+  await page.getByTestId('shortcuts-input').fill('set desired capacity of storefront-asg to 4');
   await page.getByTestId('shortcuts-run').click();
   await expect(fleet).toHaveAttribute('data-requested', '4');
   const idsAfter = await commandIds(page);
@@ -396,30 +396,30 @@ test('reload: AWS replays observations with zero capacity writes; the next comma
 });
 
 // D1 + D2: argument-level rejection reasons are shown, and a rejected row reads the same after reload
-test('AWS: "reinforce barracks to 5" shows the fleet-maximum reason in the result and queue row, and the row keeps its label after reload', async ({ page }) => {
+test('AWS: "set desired capacity of storefront-asg to 5" shows the group-maximum reason in the result and queue row, and the row keeps its label after reload', async ({ page }) => {
   await openAws(page);
   await selectBarracks(page);
-  await page.getByTestId('shortcuts-input').fill('reinforce barracks to 5');
+  await page.getByTestId('shortcuts-input').fill('set desired capacity of storefront-asg to 5');
   await page.getByTestId('shortcuts-run').click();
-  await expect(page.getByTestId('result-reason')).toContainText(/fleet maximum is 4/i);
+  await expect(page.getByTestId('result-reason')).toContainText(/maximum size is 4/i);
   const row = page.locator('[data-testid=queue-row][data-state=rejected]');
   await expect(row).toHaveCount(1);
-  await expect(row).toContainText('Reinforce to 3');
-  await expect(row).toContainText(/fleet maximum is 4/i);
+  await expect(row).toContainText('Set desired capacity to 3');
+  await expect(row).toContainText(/maximum size is 4/i);
   await page.reload();
   await page.getByTestId('switch-aws').click();
   const again = page.locator('[data-testid=queue-row][data-state=rejected]');
   await expect(again).toHaveCount(1);
-  await expect(again).toContainText('Reinforce to 3');
+  await expect(again).toContainText('Set desired capacity to 3');
   await expect(again).not.toContainText('unknown command');
-  await expect(again).toContainText(/fleet maximum is 4/i);
+  await expect(again).toContainText(/maximum size is 4/i);
 });
 
 // ------------------------------------------------------------------ simulator auto-advance (T-149): the local clock can advance observations by itself
 test('AWS: auto-advance drives the observations to 3 of 3 ready without Step clicks', async ({ page }) => {
   await openAws(page);
   await selectBarracks(page);
-  await page.getByTestId('card-reinforce').click();
+  await page.getByTestId('card-set-desired-capacity').click();
   await expect(page.getByTestId('aws-fleet')).toHaveAttribute('data-requested', '3');
   await page.getByTestId('aws-clock-auto').check();
   await expect(page.getByTestId('aws-fleet')).toHaveAttribute('data-objective', '3 of 3 ready', { timeout: 30_000 });

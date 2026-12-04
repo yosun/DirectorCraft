@@ -69,7 +69,7 @@ export function explainEligibility(
 ): Eligibility {
   const sel = cap.selection;
   const named = !!sel?.archetypes?.length;
-  const what = named ? sel!.archetypes!.map(archetypeName).join(' or ') : 'unit';
+  const what = named ? [...new Set(sel!.archetypes!.map(archetypeName))].join(' or ') : 'unit';
   const nameOf = (id: string) => view.entity(id)?.label ?? id;
   if (sel) {
     if (sel.min !== undefined && ids.length < sel.min) {

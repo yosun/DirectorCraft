@@ -57,8 +57,13 @@ export function dropVision(state: EngineState, e: Entity): void {
   e.vis = { x: -1, y: -1, r: 0 };
 }
 
-/** The fog system: brings every entity's contribution up to date. Cost is proportional to the entities that changed tile. */
+/** The fog system: brings every entity's contribution up to date. Cost is proportional to the entities that changed tile, plus the buildings for the seen list. */
 export function updateFog(state: EngineState): void {
+  updateVision(state);
+  updateSeen(state);
+}
+
+function updateVision(state: EngineState): void {
   for (const k in state.entities) {
     const e = state.entities[k] as Entity;
     if (e.owner < 0 || e.owner >= state.players.length) continue;
@@ -138,3 +143,114 @@ export function isEntityExploredBy(state: EngineState, player: number, e: Entity
   const [tx, ty] = viewTile(e);
   return isTileExplored(state, player, tx, ty);
 }
+
+// ------------------------------------------------------------------------------------------------------- remembered buildings
+
+/**
+ * What a player last saw of a building that is not theirs or an ally's (G-RTS-132). `state.ext.seen` maps a player id to a list of these,
+ * ordered by building id. The fog system keeps it: a building whose footprint is visible is written (or refreshed) with its present state;
+ * an entry whose footprint is visible while the building is no longer there is dropped. A building destroyed or moved while unseen therefore
+ * stays on the list until the player looks at the spot again. The key is absent while no list has an entry, so a game that never sees an
+ * enemy building hashes as it did before this existed. Part of `ext`, so it is hashed, snapshotted and restored.
+ */
+export interface SeenBuilding {
+  id: number;
+  /** Definition id, role and faction: what to draw. */
+  d: string;
+  r: string;
+  f: string;
+  /** Owner player id (-1 neutral). */
+  o: number;
+  /** Footprint centre in milli-tiles and size in tiles. */
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  hp: number;
+  mh: number;
+  /** Construction progress in permille, -1 when finished. */
+  cp: number;
+  /** Tick at which this state was recorded (the last tick it changed in view). */
+  t: number;
+}
+
+const seenStore = (state: Pick<EngineState, 'ext'>): Record<string, SeenBuilding[]> | null =>
+  state.ext.seen !== null && typeof state.ext.seen === 'object' && !Array.isArray(state.ext.seen) ? (state.ext.seen as unknown as Record<string, SeenBuilding[]>) : null;
+
+/** The buildings `player` remembers, as last seen (read only). Empty for a spectator (-1). */
+export const seenBuildings = (state: Pick<EngineState, 'ext'>, player: number): readonly SeenBuilding[] => seenStore(state)?.[String(player)] ?? [];
+
+const footprintSeen = (state: EngineState, player: number, e: Pick<Entity, 'x' | 'y' | 'fw' | 'fh'>): boolean => {
+  const { tx, ty } = footprintOrigin(e);
+  for (let y = ty; y < ty + e.fh; y++) for (let x = tx; x < tx + e.fw; x++) if (isTileVisible(state, player, x, y)) return true;
+  return false;
+};
+
+const snapshotOf = (e: Entity, tick: number): SeenBuilding => ({
+  id: e.id,
+  d: e.defId,
+  r: e.role,
+  f: e.faction,
+  o: e.owner,
+  x: e.x,
+  y: e.y,
+  w: e.fw,
+  h: e.fh,
+  hp: e.hp,
+  mh: e.maxHp,
+  cp: e.construction ? Math.floor((e.construction.progress * 1000) / Math.max(1, e.construction.total)) : -1,
+  t: tick,
+});
+
+function updateSeen(state: EngineState): void {
+  const players = state.players.length;
+  let store = seenStore(state);
+  let any = false;
+  const buildings: Entity[] = [];
+  for (const k in state.entities) {
+    const e = state.entities[k] as Entity;
+    if (e.kind === 'building' && e.fw > 0 && e.fh > 0) buildings.push(e);
+  }
+  for (let p = 0; p < players; p++) {
+    const list = store?.[String(p)];
+    if (!list && buildings.length === 0) continue;
+    const next: SeenBuilding[] = [];
+    const fresh = new Set<number>();
+    for (const e of buildings) {
+      if (e.owner >= 0 && sameTeam(state, p, e.owner)) continue;
+      if (!footprintSeen(state, p, e)) continue;
+      fresh.add(e.id);
+      next.push(snapshotOf(e, state.tick));
+    }
+    // an older entry stays unless its ground is in view now (then the building is either refreshed above or gone)
+    for (const old of list ?? []) {
+      if (fresh.has(old.id) || footprintSeen(state, p, { x: old.x, y: old.y, fw: old.w, fh: old.h })) continue;
+      next.push(old);
+    }
+    if (next.length === 0 && !list) continue;
+    next.sort((a, b) => a.id - b.id);
+    // keep the old object when nothing but the tick changed, so a still scene does not rewrite state
+    if (list && sameList(list, next)) continue;
+    if (!store) {
+      store = {};
+      state.ext.seen = store as unknown as (typeof state.ext)[string];
+    }
+    if (next.length === 0) delete store[String(p)];
+    else store[String(p)] = next;
+    any = true;
+  }
+  if (any && store && Object.keys(store).length === 0) delete state.ext.seen;
+}
+
+const sameList = (a: readonly SeenBuilding[], b: readonly SeenBuilding[]): boolean => {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    const x = a[i] as SeenBuilding;
+    const y = b[i] as SeenBuilding;
+    if (x.id !== y.id || x.d !== y.d || x.o !== y.o || x.x !== y.x || x.y !== y.y || x.hp !== y.hp || x.mh !== y.mh || x.cp !== y.cp || x.w !== y.w || x.h !== y.h) return false;
+  }
+  return true;
+};
+
+/** Is the building remembered by `player` (its id is on the list)? */
+export const isBuildingRemembered = (state: Pick<EngineState, 'ext'>, player: number, id: number): boolean => seenBuildings(state, player).some((b) => b.id === id);

@@ -393,6 +393,24 @@ export function buildPalette(t: RtsTokens, style: ArtStyle, player: number): Art
   };
 }
 
+/**
+ * The palette buildings and nodes are painted with: the same tokens, but walls of stone (fantasy) or steel (sci-fi) that stand apart from
+ * both the grass and the units, which use the plain palette. Roofs and banners keep the player's team colour.
+ */
+export function buildingPalette(t: RtsTokens, style: ArtStyle, player: number): ArtPalette {
+  const p = buildPalette(t, style, player);
+  const sci = style === 'scifi';
+  const body: RGB = sci ? mix(mix(t.text, t.bg, 0.3), fromHsl(205, 0.3, toHsl(mix(t.text, t.bg, 0.3))[2]), 0.6) : shade(mix(t.text, t.accent, 0.25), -0.16);
+  return {
+    ...p,
+    body: toCss(body),
+    light: toCss(shade(body, 0.22)),
+    shade: toCss(shade(body, -0.3)),
+    metal: toCss(sci ? shade(body, 0.1) : mix(t.textDim, body, 0.4)),
+    wood: toCss(shade(mix(t.ground, t.accent, 0.5), -0.18)),
+  };
+}
+
 // --------------------------------------------------------------------------------------------------------------- painter
 
 /** Minimal 2D context surface the painter needs (the real context and the test fake both have it). */

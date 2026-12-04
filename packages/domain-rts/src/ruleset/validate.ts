@@ -33,6 +33,14 @@ export function validateRuleset(r: Ruleset, ctx: z.RefinementCtx): void {
   const terrain = new Map(r.terrain.map((t) => [t.id, t]));
   const damageTypes = new Set(r.damageTypes);
   const armourTypes = new Set(r.armourTypes);
+  // upgrade chains: `from` maps a target to the building that upgrades into it. A chain shares one role and one roster slot.
+  const from = new Map<string, string>();
+  for (const b of r.buildings) if (b.upgradesTo) from.set(b.upgradesTo, b.id);
+  /** Is `anc` the building `id` or one it was upgraded from (any number of steps). */
+  const isInChain = (anc: string, id: string): boolean => {
+    for (let cur: string | undefined = id, n = 0; cur !== undefined && n < 16; cur = from.get(cur), n++) if (cur === anc) return true;
+    return false;
+  };
   const factionOf = (id: string): string | undefined => (units.get(id) ?? buildings.get(id) ?? upgrades.get(id) ?? spells.get(id))?.faction;
 
   // supply is a cap, not a stockpile
@@ -106,16 +114,40 @@ export function validateRuleset(r: Ruleset, ctx: z.RefinementCtx): void {
     b.dropOff.forEach((x, j) => !resources.has(x) && bad([...p, 'dropOff', j], `unknown resource "${x}"`));
     b.produces.forEach((x, j) => {
       checkRef([...p, 'produces', j], x, b.faction, [U]);
-      if (units.get(x) && units.get(x)?.producedAt !== b.id) bad([...p, 'produces', j], `"${x}" is produced at "${units.get(x)?.producedAt}"`);
+      const home = units.get(x)?.producedAt;
+      if (home !== undefined && home !== b.id && !isInChain(home, b.id)) bad([...p, 'produces', j], `"${x}" is produced at "${home}"`);
     });
     b.researches.forEach((x, j) => {
       checkRef([...p, 'researches', j], x, b.faction, [UP]);
-      if (upgrades.get(x) && upgrades.get(x)?.researchedAt !== b.id) bad([...p, 'researches', j], `"${x}" is researched at "${upgrades.get(x)?.researchedAt}"`);
+      const at = upgrades.get(x)?.researchedAt;
+      if (at !== undefined && at !== b.id && !isInChain(at, b.id)) bad([...p, 'researches', j], `"${x}" is researched at "${at}"`);
     });
     b.requires.forEach((x, j) => checkRef([...p, 'requires', j], x, b.faction, [B, UP]));
     // every building can be built by its faction's worker
     const worker = r.units.find((u) => u.faction === b.faction && u.role === 'worker');
-    if (worker && !worker.builds.includes(b.id)) bad(p, `no worker of "${b.faction}" can build "${b.id}"`);
+    if (from.has(b.id)) {
+      if (worker?.builds.includes(b.id)) bad(p, `"${b.id}" is an upgrade target, so no worker may build it from scratch`);
+    } else if (worker && !worker.builds.includes(b.id)) bad(p, `no worker of "${b.faction}" can build "${b.id}"`);
+    if (b.upgradesTo) {
+      const t = buildings.get(b.upgradesTo);
+      const up = [...p, 'upgradesTo'];
+      if (!t) bad(up, `unknown building "${b.upgradesTo}"`);
+      else {
+        if (t.id === b.id) bad(up, 'a building cannot upgrade to itself');
+        if (t.faction !== b.faction) bad(up, `"${t.id}" belongs to faction "${t.faction}", not "${b.faction}"`);
+        if (t.role !== b.role) bad(up, `an upgrade keeps the role: "${t.id}" is "${t.role}", "${b.id}" is "${b.role}"`);
+        if (t.footprint.w !== b.footprint.w || t.footprint.h !== b.footprint.h) bad(up, 'an upgrade happens in place, so the footprint must not change');
+        if (t.placeOn !== b.placeOn) bad(up, 'an upgrade keeps the place rule');
+        if ([...buildings.values()].filter((x) => x.upgradesTo === t.id).length > 1) bad(up, `"${t.id}" is the target of more than one upgrade`);
+      }
+    }
+  });
+  // a chain must end: following `upgradesTo` from any building stops within 16 steps
+  r.buildings.forEach((b, i) => {
+    let cur: string | undefined = b.id;
+    let n = 0;
+    while (cur !== undefined && n++ < 16) cur = buildings.get(cur)?.upgradesTo;
+    if (cur !== undefined) bad(['buildings', i, 'upgradesTo'], 'upgrade chain loops or is longer than 16 steps');
   });
 
   r.upgrades.forEach((u, i) => {
@@ -135,6 +167,9 @@ export function validateRuleset(r: Ruleset, ctx: z.RefinementCtx): void {
     checkFaction(p, s.faction);
     if (s.requires) checkRef([...p, 'requires'], s.requires, s.faction, [UP]);
     if (s.effect.kind === 'damage' && !damageTypes.has(s.effect.damageType)) bad([...p, 'effect', 'damageType'], `unknown damage type "${s.effect.damageType}"`);
+    if (s.effect.kind === 'invisibility' && s.target === 'point') bad([...p, 'target'], 'invisibility goes on a unit or on the caster');
+    if (s.effect.kind === 'detection' && s.target === 'unit') bad([...p, 'target'], 'detection is cast on the caster or on a point');
+    if (s.autoCast && !(s.target === 'unit' && (s.effect.kind === 'heal' || s.effect.kind === 'damage'))) bad([...p, 'autoCast'], 'auto-cast is only for spells on a unit that heal or damage');
     if (s.effect.kind === 'summon') checkRef([...p, 'effect', 'unit'], s.effect.unit, s.faction, [U]);
     if (!r.units.some((u) => u.spells.includes(s.id))) bad(p, `no unit casts spell "${s.id}"`);
   });
@@ -155,6 +190,12 @@ export function validateRuleset(r: Ruleset, ctx: z.RefinementCtx): void {
   for (const [kind, defs] of [['units', r.units], ['buildings', r.buildings]] as const) {
     defs.forEach((d, i) => {
       const m = r.factions.find((f) => f.id === d.faction)?.roles[d.role];
+      // a tier reached by `upgradesTo` shares the roster slot of the building it grows from
+      if (kind === 'buildings' && from.has(d.id)) {
+        const root = [...buildings.values()].find((x) => x.id !== d.id && isInChain(x.id, d.id) && !from.has(x.id));
+        if (!root || !m || !('def' in m) || m.def !== root.id) bad([kind, i, 'role'], `faction "${d.faction}" must map role "${d.role}" to the start of the chain that reaches "${d.id}"`);
+        return;
+      }
       if (!m || !('def' in m) || m.def !== d.id) bad([kind, i, 'role'], `faction "${d.faction}" does not map role "${d.role}" to "${d.id}" (one definition per role)`);
     });
   }

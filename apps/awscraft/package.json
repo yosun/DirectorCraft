@@ -1,0 +1,19 @@
+{
+  "name": "@directorcraft/app-awscraft",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@directorcraft/core": "workspace:*",
+    "@directorcraft/domain-aws": "workspace:*",
+    "@directorcraft/surface": "workspace:*",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  }
+}

@@ -13,7 +13,7 @@ const card = (page: Page) => readProbe<{ surfaceCard(): Card }, Card>(page, (p) 
 const cardPage = async (page: Page) => (await card(page))?.page;
 /** The key of the first order on the open page that is allowed now (not Back, not a page). */
 const firstOrderKey = async (page: Page) => (await card(page))!.cells.find((c) => c.id !== 'back' && !c.id.startsWith('page:') && !c.reason && c.hotkey)!.hotkey!.toLowerCase();
-/** The key of one named order (the Granary needs no town-hall distance, so a spot is easy to find), else the first allowed one. */
+/** The key of one named order (the supply building needs no town-hall distance, so a spot is easy to find: Granary in RealmCraft, Conduit Spire in OutpostCraft), else the first allowed one. */
 const buildKey = async (page: Page, id: string) => (await card(page))!.cells.find((c) => c.id === id && !c.reason && c.hotkey)?.hotkey?.toLowerCase() ?? firstOrderKey(page);
 const pageKey = async (page: Page, kind: string) => (await card(page))!.cells.find((c) => c.id === `page:${kind}`)!.hotkey!.toLowerCase();
 
@@ -36,7 +36,7 @@ async function workersOnBuildPage(page: Page, label: RtsLabel) {
 for (const label of ['RealmCraft', 'OutpostCraft'] as RtsLabel[]) {
   test(`${label}: a placed building leaves the Build page`, async ({ page }) => {
     const { hall } = await workersOnBuildPage(page, label);
-    await page.keyboard.press(await buildKey(page, 'build-granary'));
+    await page.keyboard.press(await buildKey(page, label === 'RealmCraft' ? 'build-granary' : 'build-conduit-spire'));
     await expect.poll(() => ghostText(page)).not.toBe('');
     expect(await cardPage(page), 'the page stays while the ghost is being placed').toBe('build');
     await clickAt(page, await findBuildSpot(page, [hall.x, hall.y], 9));

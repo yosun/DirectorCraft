@@ -15,7 +15,7 @@ describe('surface hooks (irreversible, card, display id)', () => {
   });
   it('capabilities the panels cover are off the card, the rest stay on it', () => {
     const off = registerCrew().capabilities!.filter((c) => c.card === false).map((c) => c.id).sort();
-    expect(off).toEqual(['cancel-assignment', 'reassign-assignment', 'remove-document', 'remove-worker', 'supply-documents']);
+    expect(off).toEqual(['cancel-assignment', 'live-sync', 'reassign-assignment', 'remove-document', 'remove-worker', 'set-crew-mode', 'supply-documents']);
   });
   it('the inspector shows an added worker by its short name, not the derived id', () => {
     const core = make();

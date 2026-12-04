@@ -6,7 +6,8 @@ import { emit, removeEntity, spawnBuilding } from './entities';
 import { TILE, dist2, fdiv } from './fixed';
 import { footprintCentre, footprintOrigin, inBounds } from './map';
 import { MAX_ORDER_QUEUE } from './move';
-import { cancelQueued, enqueueResearch, enqueueTrain, queueTarget } from './production';
+import { cancelQueued, enqueueResearch, enqueueTrain, enqueueUpgrade, queueTarget } from './production';
+import { loadCommand, unloadCommand } from './transport';
 import { giveOrder, isEnemy, isUnlocked, liftOf, requirementsMet, sameTeam } from './production-util';
 import { landTarget, liftoffTarget, startLiftoff } from './hooks-liftoff';
 import type { ReasonCode } from './reasons';
@@ -21,10 +22,10 @@ import type { EngineCommand, Entity } from './state';
 
 export type RulesCommand = Extract<
   EngineCommand,
-  { type: 'build' | 'train' | 'cancel-train' | 'cancel-build' | 'research' | 'rally' | 'repair' | 'harvest' | 'return-cargo' | 'attack' | 'cast' | 'liftoff' | 'land' | 'set-stance' | 'self-destruct' }
+  { type: 'build' | 'train' | 'cancel-train' | 'cancel-build' | 'research' | 'rally' | 'repair' | 'harvest' | 'return-cargo' | 'attack' | 'cast' | 'liftoff' | 'land' | 'set-stance' | 'self-destruct' | 'upgrade' | 'load' | 'unload' }
 >;
 
-export const RULES_COMMAND_TYPES: ReadonlySet<string> = new Set(['build', 'train', 'cancel-train', 'cancel-build', 'research', 'rally', 'repair', 'harvest', 'return-cargo', 'attack', 'cast', 'liftoff', 'land', 'set-stance', 'self-destruct']);
+export const RULES_COMMAND_TYPES: ReadonlySet<string> = new Set(['build', 'train', 'cancel-train', 'cancel-build', 'research', 'rally', 'repair', 'harvest', 'return-cargo', 'attack', 'cast', 'liftoff', 'land', 'set-stance', 'self-destruct', 'upgrade', 'load', 'unload']);
 
 /** Units of `player` named by `ids`: existing, finished, alive, each once, in the order of `ids`. */
 function unitsOf(ctx: SystemContext, player: number, ids: readonly number[]): Entity[] {
@@ -283,6 +284,12 @@ export function rulesCommand(ctx: SystemContext, cmd: RulesCommand): ReasonCode 
       return stance(ctx, cmd);
     case 'self-destruct':
       return selfDestruct(ctx, cmd);
+    case 'upgrade':
+      return enqueueUpgrade(state, rx, cmd.player, cmd.building);
+    case 'load':
+      return loadCommand(ctx, cmd);
+    case 'unload':
+      return unloadCommand(ctx, cmd);
   }
 }
 

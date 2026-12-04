@@ -1,4 +1,5 @@
 import { getRuleset, type RulesetId } from '../ruleset';
+import { indexRuleset } from '../sim/rules';
 import { createEngine, stepInPlace, syncInPlace } from '../sim/engine';
 import type { EngineSetupInput, EngineState } from '../sim/state';
 import { attachAi, type AttachAiOptions } from './setup';
@@ -52,4 +53,14 @@ export function runGame(state: EngineState, cap: number, each?: (s: EngineState)
   for (const e of state.events) if (e.type === 'rejected') rejected.push({ tick: e.tick, player: e.player, command: e.command, reason: e.reason });
   const go = state.gameOver;
   return { ticks: state.tick, winners: go ? go.winners : null, reason: go ? go.reason : 'timeout', rejected, maxSupplyOver };
+}
+
+/**
+ * Turns the middle of a 64 map into deep water: the two corner bases (players 0 and 1 on 2 players) then face each other across a
+ * sea that touches both shores. Done on the new state before the first tick, so it is part of the (deterministic) game.
+ */
+export function paintSea(ruleset: RulesetId, state: EngineState, lo = 16, hi = 49): void {
+  const deep = indexRuleset(getRuleset(ruleset)).classes.deep;
+  const t = state.tiles;
+  for (let y = lo; y <= hi; y++) for (let x = lo; x <= hi; x++) if (t.structure[y * t.w + x] === 0) t.terrain[y * t.w + x] = deep;
 }

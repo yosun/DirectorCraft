@@ -65,10 +65,11 @@ describe('source hygiene', () => {
     }
   });
 
-  it('nothing outside core is imported from the workspace, and no module reads a clock or randomness except the system clock', () => {
+  it('only core, the platform contract and the shared contract are imported from the workspace (never Clerk, never the account add-on), and no module reads a clock or randomness except the system clock', () => {
     for (const f of files) {
       const src = text(f);
-      for (const m of src.matchAll(/from ['"](@directorcraft\/[^'"]+)['"]/g)) expect(m[1], f).toBe('@directorcraft/core');
+      for (const m of src.matchAll(/from ['"](@directorcraft\/[^'"]+)['"]/g)) expect(['@directorcraft/core', '@directorcraft/platform-contract', '@directorcraft/shared'], f).toContain(m[1]);
+      expect(src, f).not.toMatch(/['"]@clerk\//);
       expect(src, f).not.toMatch(/Math\.random|crypto\.getRandomValues|crypto\.randomUUID/);
       if (f !== 'fal.ts') expect(src, f).not.toMatch(/Date\.now\(|new Date\(/);
     }

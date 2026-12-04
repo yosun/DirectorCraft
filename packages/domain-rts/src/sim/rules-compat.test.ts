@@ -36,7 +36,8 @@ const R2: Array<[string, number, Parameters<typeof registerSystem>[2]]> = [
 
 describe('R1 compatibility', () => {
   it('without the rules systems the R1 golden hashes still hold', () => {
-    const golden = { 'rts-fantasy': ['0424c010e558f83c', 'df4a32c2955f9d08'], 'rts-scifi': ['94d069a7d4803a56', '754f697ed0822d62'] } as const;
+    // Re-pinned by the path-smoothing change: units walk straight lines, so index 1 moves; the initial states do not.
+    const golden = { 'rts-fantasy': ['1f2f57e888faca16', '5e9e09c2c71effe9'], 'rts-scifi': ['c947806a658dd981', '9bafd2f98d7de0a1'] } as const;
     for (const [n] of R2) unregisterSystem(n);
     try {
       for (const id of ['rts-fantasy', 'rts-scifi'] as const) {

@@ -12,6 +12,7 @@ import { liftSystem } from './hooks-liftoff';
 import { productionSystem } from './production';
 import { projectilesSystem } from './projectiles';
 import { spellsSystem } from './spells';
+import { TRANSPORT_ORDER, transportSystem } from './transport';
 import { victorySystem } from './victory';
 import { SYSTEM_ORDER, type SystemContext, type SystemFn } from './context';
 import { freeTilesNear, recomputeSupply, spawnBuilding, spawnNode, spawnUnit } from './entities';
@@ -84,6 +85,7 @@ registerSystem('commands', SYSTEM_ORDER.commands, commandsSystem);
 // R5: the skirmish AI is an engine system, so its decisions are part of the state and replay recomputes them (see ai/system.ts).
 registerSystem('ai', SYSTEM_ORDER.ai, aiSystem);
 registerSystem('orders', SYSTEM_ORDER.orders, ordersSystem);
+registerSystem('transport', TRANSPORT_ORDER, transportSystem);
 registerSystem('movement', SYSTEM_ORDER.movement, movementSystem);
 // R2 rules systems. Lanes: hooks 250 (power, larvae, creep, shields), economy 300, construction and repair 380, production 400,
 // combat 500, spells 620 (energy, effects, casts), liftoff 650, projectiles 750, deaths 800, victory 850.

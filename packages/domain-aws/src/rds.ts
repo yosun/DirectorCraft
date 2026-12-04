@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { EntityArchetypeRegistration, PlacementPreview, Point, StateView } from '@directorcraft/core';
 import { art } from './art';
 import { ARCH, DOMAIN, OP } from './ids';
+import { bodyNear } from './world/layout';
 import { VPC_FOOTPRINT, inRect, subnetAt } from './layout';
 
 /**
@@ -65,16 +66,13 @@ export function previewRds(point: Point, view: StateView, params: unknown): Plac
     if (problem) return { valid: false, reason: `Invalid database name: ${problem}` };
     if (duplicateRds(view, name)) return { valid: false, reason: `Database name "${name}" is already taken` };
   }
-  const near = [...view.entities({ archetype: ARCH.rds }), ...view.entities({ archetype: ARCH.unit }), ...view.entities({ archetype: ARCH.asg })].some(
-    (b) => Math.hypot(Number(b.props['x']) - point.x, Number(b.props['y']) - point.y) < 1,
-  );
-  return near ? { valid: false, reason: 'Another resource stands here' } : { valid: true };
+  return bodyNear(view, point) ? { valid: false, reason: 'Another resource stands here' } : { valid: true };
 }
 
 export const rdsArchetype: EntityArchetypeRegistration = {
   id: ARCH.rds,
   name: 'RDS Instance',
-  keywords: ['rds', 'database', 'storehouse', 'sql', 'postgres', 'mysql'],
+  keywords: ['rds', 'database', 'sql', 'postgres', 'mysql'],
   art: art('rds'),
   paramsSchema: RdsParamsSchema,
   createCapability: 'create-rds',

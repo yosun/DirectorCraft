@@ -2,6 +2,7 @@ import { FACTION_ROLES, ROLE_TABLE, type Role } from '../ruleset/roles';
 import type { Ruleset, UnitDef } from '../ruleset/schema';
 import { withArticle } from '../article';
 import { larvaInfo } from '../sim/hooks';
+import { cargoOf } from '../sim/transport';
 import { entityKey, parseEntityKey, type EngineEvent, type EngineState, type Entity } from '../sim/state';
 import { activityText, clockText, costText, entityLabel, entityName, orderText, ownerName, relationTo, relationWord, resourceName, roleLabel, secondsText, sentence, tileText, type Relation } from './labels';
 
@@ -80,6 +81,23 @@ export interface Vital {
   readonly max: number;
   readonly pct: number;
 }
+export interface CargoRow {
+  readonly key: string;
+  readonly name: string;
+  readonly hp: number;
+  readonly maxHp: number;
+}
+export interface CargoModel {
+  readonly capacity: number;
+  readonly items: readonly CargoRow[];
+  readonly summary: string;
+}
+export interface AutoCastRow {
+  readonly spell: string;
+  readonly name: string;
+  readonly on: boolean;
+  readonly description: string;
+}
 export interface SingleModel {
   readonly key: string;
   readonly name: string;
@@ -94,6 +112,12 @@ export interface SingleModel {
   readonly stats: ReadonlyArray<{ readonly label: string; readonly value: string }>;
   readonly orders: readonly string[];
   readonly status: readonly string[];
+  /** Passengers of a transport of yours (null for anything else). */
+  readonly cargo: CargoModel | null;
+  /** Auto-cast switches of a caster of yours. */
+  readonly autos: readonly AutoCastRow[];
+  /** The in-place upgrade running in a building of yours, as a bar (null when none). */
+  readonly upgrade: (Vital & { readonly label: string; readonly refund: string }) | null;
   readonly description: string;
   readonly note: string;
 }
@@ -106,6 +130,13 @@ export interface SelectionModel {
   readonly activeGroup: string | null;
   readonly summary: string;
 }
+
+/** `id` and the buildings it upgrades into, in order. */
+const chainOf = (rs: Ruleset, id: string): string[] => {
+  const out: string[] = [];
+  for (let cur: string | undefined = id; cur !== undefined && !out.includes(cur); cur = rs.buildings.find((b) => b.id === cur)?.upgradesTo) out.push(cur);
+  return out;
+};
 
 const pct = (n: number, d: number): number => (d <= 0 ? 0 : Math.max(0, Math.min(100, Math.round((100 * n) / d))));
 const ROLE_ORDER: ReadonlyArray<string> = [...FACTION_ROLES];
@@ -157,6 +188,27 @@ function single(e: Entity, state: EngineState, rs: Ruleset, local: number): Sing
     if (larvae) stats.push({ label: 'Larvae', value: `${larvae.count} of ${larvae.cap}${larvae.nextInTicks === null ? ' (full)' : `, next in ${Math.max(1, Math.ceil(larvae.nextInTicks / state.ticksPerSecond))} s`}. Each unit trained uses one.` });
     if (building.dropOff.length > 0) stats.push({ label: 'Accepts', value: building.dropOff.map((id) => resourceName(rs, id).toLowerCase()).join(', ') });
   }
+  const own = relation === 'own';
+  const cargoCap = own && unit ? unit.carryCapacity : 0;
+  const passengers = cargoCap > 0 ? cargoOf(e) : [];
+  const cargo: CargoModel | null =
+    cargoCap > 0
+      ? {
+          capacity: cargoCap,
+          items: passengers.map((c) => ({ key: entityKey(c), name: rs.units.find((u) => u.id === c.defId)?.name ?? sentence(c.defId), hp: c.hp, maxHp: c.maxHp })),
+          summary: passengers.length === 0 ? `Empty. Room for ${cargoCap}.` : `${passengers.length} of ${cargoCap} aboard.`,
+        }
+      : null;
+  const autos: AutoCastRow[] =
+    own && unit
+      ? unit.spells.flatMap((id) => {
+          const s = rs.spells.find((x) => x.id === id);
+          if (!s || s.target !== 'unit' || (s.effect.kind !== 'heal' && s.effect.kind !== 'damage')) return [];
+          return [{ spell: s.id, name: s.name, on: Array.isArray(e.data.auto) && e.data.auto.includes(s.id), description: s.effect.kind === 'heal' ? 'casts it on a hurt friend when idle' : 'casts it on an enemy in range when idle' }];
+        })
+      : [];
+  const up = own && building ? e.queue.find((q) => q.kind === 'upgrade') : undefined;
+  const upgrade = up ? { now: up.progress, max: up.total, pct: pct(up.progress, up.total), label: `Upgrade to ${rs.buildings.find((b) => b.id === up.def)?.name ?? sentence(up.def)}`, refund: costText(up.paid, rs) } : null;
   const energyMax = Math.round(e.maxEnergy / 1000);
   const progress = e.construction
     ? { now: e.construction.progress, max: e.construction.total, pct: pct(e.construction.progress, e.construction.total), label: 'Construction' }
@@ -176,6 +228,9 @@ function single(e: Entity, state: EngineState, rs: Ruleset, local: number): Sing
     stats,
     orders: e.orders.map((o) => orderText(o, state, rs)),
     status: e.status.map((s) => sentence(s.id) + (s.stacks > 1 ? ` x${s.stacks}` : '')),
+    cargo,
+    autos,
+    upgrade,
     description: ROLE_TABLE[e.role as Role]?.description ?? '',
     note: relation === 'own' ? '' : relation === 'ally' ? 'An ally. You can look at it but not give it orders.' : relation === 'enemy' ? 'An enemy. You can look at it but not give it orders.' : 'Neutral. Workers can gather from it.',
   };
@@ -225,7 +280,7 @@ export function selectionModel(state: EngineState, rs: Ruleset, keys: readonly s
 
 export interface QueueItemModel {
   readonly index: number;
-  readonly kind: 'train' | 'research' | 'custom';
+  readonly kind: 'train' | 'research' | 'custom' | 'upgrade';
   readonly name: string;
   readonly pct: number;
   readonly secondsLeft: string;
@@ -257,7 +312,7 @@ export function queueModel(state: EngineState, rs: Ruleset, key: string | null, 
   const items: QueueItemModel[] = e.queue.map((q, index) => ({
     index,
     kind: q.kind,
-    name: q.kind === 'research' ? (rs.upgrades.find((u) => u.id === q.def)?.name ?? q.def) : (rs.units.find((u) => u.id === q.def)?.name ?? sentence(q.def)),
+    name: q.kind === 'research' ? (rs.upgrades.find((u) => u.id === q.def)?.name ?? q.def) : q.kind === 'upgrade' ? `Upgrade to ${rs.buildings.find((b) => b.id === q.def)?.name ?? sentence(q.def)}` : (rs.units.find((u) => u.id === q.def)?.name ?? sentence(q.def)),
     pct: pct(q.progress, q.total),
     secondsLeft: secondsText(Math.max(0, q.total - q.progress), state.ticksPerSecond),
     refund: costText(q.paid, rs),
@@ -310,7 +365,10 @@ export function researchModel(state: EngineState, rs: Ruleset, key: string | nul
   const owned = new Set<string>();
   for (const k in state.entities) {
     const o = state.entities[k] as Entity;
-    if (o.kind === 'building' && o.owner === local && !o.construction) owned.add(o.defId);
+    if (o.kind === 'building' && o.owner === local && !o.construction) {
+      // a tier counts for the buildings it grew from (a Keep satisfies "Hall")
+      for (const b of rs.buildings) if (chainOf(rs, b.id).includes(o.defId)) owned.add(b.id);
+    }
   }
   const options: ResearchOption[] = def.researches.map((id) => {
     const u = rs.upgrades.find((x) => x.id === id);

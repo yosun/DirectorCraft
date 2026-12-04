@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it, vi } from 'vitest';
-import { clearPathCache, components, findPath, makeNavGrid, nearestTile, pathCacheSize, referenceCost, toWaypoints, type NavGrid } from './path';
+import { clearPathCache, components, findPath, makeNavGrid, nearestTile, pathCacheSize, referenceCost, smoothPath, toWaypoints, type NavGrid } from './path';
 
 // Other sessions load this machine; vitest's 5 s default is too tight for the scripted games. CPU budgets are gated separately in perf.test.ts.
 vi.setConfig({ testTimeout: 60_000 });
@@ -193,5 +193,60 @@ describe('A*', () => {
     const p = toWaypoints(bent, findPath(bent, 0, 2, 4, 2)!.tiles);
     expect(p.length % 2).toBe(0);
     expect(p.slice(-2)).toEqual([4500, 2500]);
+  });
+});
+
+describe('smoothPath', () => {
+  const open = (w: number, h: number): NavGrid => makeNavGrid(w, h, new Uint8Array(w * h).fill(1), new Uint16Array(w * h).fill(100), '');
+
+  it('turns a dog-leg on open ground into one straight segment', () => {
+    const g = open(20, 20);
+    const r = findPath(g, 1, 2, 15, 7)!;
+    expect(r.tiles.length).toBeGreaterThan(3);
+    expect(Array.from(smoothPath(g, r.tiles))).toEqual([2 * 20 + 1, 7 * 20 + 15]);
+  });
+
+  it('keeps the corner behind a wall', () => {
+    const g = open(12, 12);
+    for (let y = 0; y < 9; y++) g.pass[y * 12 + 6] = 0;
+    const r = findPath(g, 2, 2, 10, 2)!;
+    const s = smoothPath(g, r.tiles);
+    expect(s.length).toBeGreaterThanOrEqual(3);
+    expect(s[0]).toBe(r.tiles[0]);
+    expect(s[s.length - 1]).toBe(r.tiles[r.tiles.length - 1]);
+  });
+
+  it('never crosses a blocked tile or cuts a corner, and stays a subsequence of the A* path', () => {
+    fc.assert(
+      fc.property(gridArb(), fc.nat(), fc.nat(), (g, a, b) => {
+        const open0 = Array.from({ length: g.w * g.h }, (_, i) => i).filter((i) => g.pass[i]);
+        if (open0.length < 2) return;
+        const s = open0[a % open0.length]!;
+        const t = open0[b % open0.length]!;
+        const r = findPath(g, s % g.w, Math.floor(s / g.w), t % g.w, Math.floor(t / g.w));
+        if (!r) return;
+        const sm = smoothPath(g, r.tiles);
+        expect(sm[0]).toBe(r.tiles[0]);
+        expect(sm[sm.length - 1]).toBe(r.tiles[r.tiles.length - 1]);
+        let k = 0;
+        for (const tile of sm) {
+          while (k < r.tiles.length && r.tiles[k] !== tile) k++;
+          expect(k).toBeLessThan(r.tiles.length);
+        }
+        // every smoothed segment is walkable cell by cell (sampled densely along the centre line)
+        for (let i = 1; i < sm.length; i++) {
+          const ax = (sm[i - 1]! % g.w) + 0.5;
+          const ay = Math.floor(sm[i - 1]! / g.w) + 0.5;
+          const bx = (sm[i]! % g.w) + 0.5;
+          const by = Math.floor(sm[i]! / g.w) + 0.5;
+          for (let q = 0; q <= 64; q++) {
+            const x = Math.floor(ax + ((bx - ax) * q) / 64);
+            const y = Math.floor(ay + ((by - ay) * q) / 64);
+            expect(g.pass[y * g.w + x]).toBe(1);
+          }
+        }
+      }),
+      { numRuns: 300 },
+    );
   });
 });

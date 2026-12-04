@@ -1,35 +1,31 @@
-# AWS artwork: licence note (workstream G2)
+# AWS artwork: licence note
 
-Date verified: 2026-11-29. Decision: **NOT BUNDLED. Original placeholder art is used. Status: BLOCKED (licence not clear).**
+Updated 2026-12-02 on the owner's instruction to use the 2014 AWS Simple Icons v2.4 as the visual ground truth. It replaces the 2026-11-29 note (decision then: not bundled, original placeholders). **Status: bundled as derived sprites, owner-directed, licence NOT cleared for this use. The owner must ratify before the build is deployed or published.**
 
-## What was checked
+## Sources that were inspected
 
-| Item | Source | Finding |
+| Item | Source | What was checked |
 | --- | --- | --- |
-| Official page | https://aws.amazon.com/architecture/icons/ (fetched 2026-11-29) | Offers `Icon-package_07312026` (Architecture Service/Resource/Category/Group icons, SVG+PNG, release 24-2026.07.31) and two PPTX toolkits. Page text: "We allow customers and partners to use these toolkits and assets to create architecture diagrams." Icons may go into "whitepapers, presentations, data sheets, and posters". |
-| Guidelines inside the official PPTX deck (slides 5, 14, 15) | `AWS-Architecture-Icons-Deck_For-Light-BG_07312026.pptx`, downloaded from the page's link | Scope is "customers and partners can use AWS icons to create architecture diagrams" and "technical material". Do-not list: crop service icons, flip or rotate icons, change icon shapes, resize group icons; icons are used "at their predefined size, color and format in diagrams". |
-| Licence file in the icon ZIP | `Icon-package_07312026.zip` | None. The package contains only SVG/PNG files, no terms text. |
-| 2011 shaded "AWS Simple Icons" | https://aws.amazon.com/blogs/aws/introducing-aws-simple-icons-for-your-architecture-diagrams/ (2011 post) | The official page no longer offers that set. A third-party summary says the set still circulating is not maintained by AWS. Not obtainable from an official source; third-party mirrors are forbidden by steering (asset policy iv). |
+| 2014 deck "AWS Simple Icons" **v2.4**, last updated 1/28/2014 (printed on slide 1) | AWS's own URL `http://media.amazonwebservices.com/architecturecenter/icons/AWS_Simple_Icons_ppt.pptx`, retrieved from the Internet Archive capture of 2015-08-10 (AWS no longer serves it; the SVG/EPS zip of that generation is archived only as a 403) | Opened the deck, listed its 24 slides, 194 picture placements, 172 unique images (`assets/registry/historical-2014.generated.json`). Viewed the icons used here on contact sheets before choosing them. |
+| Current Architecture Icons, package `Icon-package_07312026` (release 24-2026.07.31) | `https://aws.amazon.com/architecture/icons/`, already downloaded by the owner | 4,035 files indexed into 810 canonical entries: 305 services, 466 resources, 26 categories, 13 groups (`assets/registry/modern-2026.generated.json`). Nothing from this package is copied into the repository; the registry stores relative paths only. |
 
-## Decision and reasoning
+## Terms found
 
-1. The spec wants icons as in-world isometric unit bodies (extruded, shaded, rotated into an isometric projection) inside a distributed offline game-like app. The published permission is for architecture diagrams and technical material, and the guideline text forbids rotating, flipping and changing icon shapes. Using the icons as game unit bodies, and redistributing them inside a built app, is therefore not clearly permitted.
-2. The shaded Simple Icons the spec names are not available from an official source.
-3. Quality rule: "If terms forbid bundling or cannot be verified, do not bundle; report the blocker explicitly and use clearly labeled placeholders."
+- The v2.4 deck carries "usage guidelines" only: use the icons in architecture diagrams, always label them, "Check to make sure you have the most recent set". It contains no licence text and no grant for other uses.
+- The 2026 package (and the page that offers it) allows use "to create architecture diagrams" and in whitepapers, presentations, data sheets and posters; its deck says not to crop, flip, rotate or reshape icons. It has no licence file.
+- Neither source grants permission to use the artwork as game sprites inside a distributed app. Using it that way is **not clearly permitted**. This is the open item.
 
-So nothing from the AWS icon package is copied into this repository. The downloaded archives live only in the gitignored `.tmp/` folder.
+## What is in the repository
 
-## What ships instead
+- `assets/sprites/h2014-image<N>.png` (12 files): the v2.4 pictures named in `assets/registry/aws-assets.json`, scaled up, with a cleaned alpha edge and a 2 px dark outline. The drawing is not recoloured or reshaped. `*.sil.png` are black silhouettes used for cast shadows.
+- `assets/pipeline/build-sprites.mjs` makes them from the deck; the deck itself stays in the gitignored `.tmp/`.
+- Nothing from the 2026 package is bundled.
 
-- In-world bodies, portraits and inspector art are **original drawings** made by `src/render/art.ts` and `src/render/svgArt.ts` (isometric blocks plus a text service name). They are labelled "placeholder art" in the UI inspector footer.
-- Every archetype maps to its art in `assets/manifest.json` (`art` = placeholder generator key, `official` = optional path of an official file, currently `null`).
+## What the owner can do
 
-## Asset-swap path (when AWS confirms the terms or the user supplies licensed files)
-
-1. Put the licensed SVG under `packages/domain-aws/assets/official/` and record source URL, terms quote and date in this file.
-2. Set `official.inspector` (Architecture Icon) and/or `official.world` (silhouette) for the archetype in `assets/manifest.json`.
-3. `src/render/manifest.ts` already prefers `official.*` when the file exists in the bundle (loaded with Vite `import.meta.glob`, local only, no CDN); otherwise it falls back to the placeholder generator. No renderer code changes.
+1. Ratify the use (or obtain AWS's written permission) and keep this folder, or
+2. Remove `assets/sprites/` and set `historical.image` to `null` in the registry: the renderer then falls back to the original placeholder painters in `src/render/art.ts` (the pad stays, the sprite is skipped). No other code changes.
 
 ## Trademark note
 
-Service names appear as plain text labels ("EC2", "ALB", "Route 53", "RDS", "S3"). No AWS logo or icon is reproduced.
+The sprites are AWS service marks. The app is not affiliated with or endorsed by Amazon Web Services; the text labels use the service names as plain text.

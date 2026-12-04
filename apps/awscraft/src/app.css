@@ -1,0 +1,61 @@
+@font-face {
+  font-family: 'Instrument Sans';
+  src: url('./assets/instrument-sans-latin.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+html, body, #root { height: 100%; margin: 0; }
+
+.app {
+  --app-bg: #151714;
+  --app-bar: #1b1d1a;
+  --app-text: #f4f1e8;
+  --app-dim: #b9bbb2;
+  --app-line: #3b3e38;
+  --app-accent: #efbd78;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--app-bg);
+  color: var(--app-text);
+  font: 13px/1.4 'Instrument Sans', system-ui, sans-serif;
+}
+.app[data-theme-id='neutral'] {
+  --app-bg: #e9ece9;
+  --app-bar: #f8faf7;
+  --app-text: #202822;
+  --app-dim: #536057;
+  --app-line: #c5cdc4;
+  --app-accent: #63501b;
+}
+
+.app-header, .app-footer {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 16px;
+  padding: 0 clamp(12px, 1.7vw, 28px);
+  background: var(--app-bar);
+}
+.app-header { min-height: 48px; border-bottom: 1px solid var(--app-line); }
+.app-header h1 { margin: 0; font-size: 19px; font-weight: 650; }
+.app-tag { color: var(--app-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.app-theme { display: inline-flex; gap: 4px; margin-left: auto; flex: none; }
+.app-theme button {
+  padding: 6px 10px;
+  border: 1px solid var(--app-line);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--app-dim);
+  font: inherit;
+  cursor: pointer;
+}
+.app-theme button[aria-pressed='true'] { color: var(--app-text); border-color: var(--app-accent); }
+.app-theme button:focus-visible { outline: 2px solid var(--app-accent); outline-offset: 1px; }
+
+.app-body { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.app-footer { min-height: 26px; color: var(--app-dim); border-top: 1px solid var(--app-line); }
+
+@media (max-width: 640px) { .app-tag { display: none; } }

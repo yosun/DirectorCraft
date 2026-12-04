@@ -123,7 +123,7 @@ export interface GatewayCall {
 }
 export interface FakeGateway extends FalGateway {
   readonly calls: GatewayCall[];
-  readonly runs: { endpoint: string; input: Record<string, unknown> }[];
+  readonly runs: { endpoint: string; input: Record<string, unknown>; redrawOf?: string | undefined }[];
   readonly uploads: Uint8Array[];
 }
 /**
@@ -132,7 +132,7 @@ export interface FakeGateway extends FalGateway {
  */
 export function fakeGateway(generate: (n: number, endpoint: string, input: Record<string, unknown>) => Image | Promise<Image>, opts: { onRun?: (n: number) => void | Promise<void> } = {}): FakeGateway {
   const calls: GatewayCall[] = [];
-  const runs: { endpoint: string; input: Record<string, unknown> }[] = [];
+  const runs: { endpoint: string; input: Record<string, unknown>; redrawOf?: string | undefined }[] = [];
   const uploads: Uint8Array[] = [];
   const outputs = new Map<string, Image>();
   let n = 0;
@@ -143,7 +143,7 @@ export function fakeGateway(generate: (n: number, endpoint: string, input: Recor
     async run(endpoint, input, o) {
       const i = n++;
       calls.push({ kind: 'run', endpoint, input });
-      runs.push({ endpoint, input });
+      runs.push({ endpoint, input, redrawOf: o?.redrawOf });
       await opts.onRun?.(i);
       if (o?.signal?.aborted) throw new FalError('cancelled');
       const img = await generate(i, endpoint, input);

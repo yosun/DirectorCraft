@@ -4,7 +4,7 @@ inclusion: always
 
 # Shared contract (INV-001..016)
 
-Source: the "shared contract" and "AWSCraft architecture fixture" sections of `<repo>/DIRECTORCRAFT_SPEC.md`. The spec groups invariants by number range; the per-id split below is derived from those groups. If a split is ambiguous, the spec's group text decides.
+Source: the "shared contract" and "AWSCraft architecture fixture" sections of `/Users/mbp16_2022_m1max/MyTests/DirectorCraft/DIRECTORCRAFT_SPEC.md`. The spec groups invariants by number range; the per-id split below is derived from those groups. If a split is ambiguous, the spec's group text decides.
 
 ## Ownership
 

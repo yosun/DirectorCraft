@@ -1,0 +1,174 @@
+[
+ {
+  "seq": 0,
+  "at": 1,
+  "cause": {
+   "commandId": "g-move"
+  },
+  "kind": "command.accepted",
+  "commandId": "g-move",
+  "payload": {
+   "args": {
+    "from": {
+     "i1": "open",
+     "i2": "open"
+    }
+   },
+   "capability": "move-ticket",
+   "domain": "board",
+   "entityIds": [
+    "i1",
+    "i2"
+   ],
+   "target": {
+    "id": "done",
+    "type": "column"
+   }
+  },
+  "actor": "operator",
+  "outcome": {
+   "state": "confirmed",
+   "source": "Local simulator"
+  }
+ },
+ {
+  "seq": 1,
+  "at": 1,
+  "cause": {
+   "commandId": "g-move"
+  },
+  "kind": "domain",
+  "domain": "board",
+  "type": "moved",
+  "payload": {
+   "id": "i1",
+   "col": "done"
+  }
+ },
+ {
+  "seq": 2,
+  "at": 1,
+  "cause": {
+   "commandId": "g-move"
+  },
+  "kind": "domain",
+  "domain": "board",
+  "type": "moved",
+  "payload": {
+   "id": "i2",
+   "col": "done"
+  }
+ },
+ {
+  "seq": 3,
+  "at": 1,
+  "kind": "command.rejected",
+  "rejection": {
+   "commandId": "g-reject",
+   "code": "ineligible",
+   "reason": "DB latency is closed and cannot be reopened",
+   "domain": "board",
+   "capability": "move-ticket"
+  },
+  "canonical": "{\"args\":{\"from\":{\"i1\":\"done\"}},\"capability\":\"move-ticket\",\"domain\":\"board\",\"entityIds\":[\"i1\"],\"target\":{\"id\":\"open\",\"type\":\"column\"}}",
+  "actor": "operator"
+ },
+ {
+  "seq": 4,
+  "at": 1,
+  "cause": {
+   "commandId": "g-page"
+  },
+  "kind": "command.accepted",
+  "commandId": "g-page",
+  "payload": {
+   "args": {},
+   "capability": "page-oncall",
+   "domain": "board",
+   "entityIds": [
+    "i3"
+   ]
+  },
+  "actor": "operator",
+  "outcome": {
+   "state": "requested",
+   "source": "Local simulator"
+  }
+ },
+ {
+  "seq": 5,
+  "at": 1,
+  "cause": {
+   "commandId": "g-page"
+  },
+  "kind": "job.submitted",
+  "job": {
+   "jobId": "g-page#job0",
+   "commandId": "g-page",
+   "adapter": "pager",
+   "operation": "page",
+   "input": {
+    "id": "i3"
+   },
+   "state": "requested",
+   "source": "Local simulator",
+   "observationKeys": []
+  }
+ },
+ {
+  "seq": 6,
+  "at": 1,
+  "cause": {
+   "commandId": "g-page"
+  },
+  "kind": "job.updated",
+  "jobId": "g-page#job0",
+  "state": "running"
+ },
+ {
+  "seq": 7,
+  "at": 1,
+  "cause": {
+   "observationKey": "pager|g-e1",
+   "commandId": "g-page"
+  },
+  "kind": "observation.applied",
+  "observation": {
+   "source": "pager",
+   "eventId": "g-e1",
+   "seq": 1,
+   "kind": "acked",
+   "payload": {
+    "id": "i3"
+   },
+   "linkedJobId": "g-page#job0"
+  },
+  "linkedCommandId": "g-page",
+  "linkedJobId": "g-page#job0"
+ },
+ {
+  "seq": 8,
+  "at": 1,
+  "cause": {
+   "observationKey": "pager|g-e1",
+   "commandId": "g-page"
+  },
+  "kind": "domain",
+  "domain": "board",
+  "type": "paged",
+  "payload": {
+   "id": "i3"
+  }
+ },
+ {
+  "seq": 9,
+  "at": 1,
+  "cause": {
+   "observationKey": "pager|g-e1",
+   "commandId": "g-page"
+  },
+  "kind": "job.updated",
+  "jobId": "g-page#job0",
+  "state": "confirmed"
+ }
+]

@@ -22,7 +22,7 @@ export const rtsScifi: RulesetInput = {
   ticksPerSecond: 10,
   supply: { id: 'supply', name: 'Supply', cap: 200, startingCap: 0 },
   resources: [
-    { id: 'minerals', name: 'Minerals', nodeRole: 'node-mined', nodeAmount: 1500, gatherAmount: 8, startingStock: 400 },
+    { id: 'minerals', name: 'Minerals', nodeRole: 'node-mined', nodeAmount: 2500, gatherAmount: 8, startingStock: 400 },
     { id: 'gas', name: 'Gas', nodeRole: 'node-vent', nodeAmount: 2500, gatherAmount: 8, startingStock: 0 },
   ],
   unusedNodeRoles: [{ role: 'node-timber', reason: 'No timber resource in this setting.' }],
@@ -60,10 +60,10 @@ export const rtsScifi: RulesetInput = {
       powerSource: 'conduit-spire',
       radiusTiles: 6,
       needsPower: ['foundry-bay', 'lattice-lab', 'launch-cradle', 'pulse-turret'],
-      shieldPct: 50,
+      shieldPct: 40,
       shieldRegenPerSecond: 2,
     },
-    { kind: 'liftoff', factions: [HC], buildings: ['anchor-platform', 'foundry-bay'], liftTicks: 30, landTicks: 30, flySpeed: 800 },
+    { kind: 'liftoff', factions: [HC], buildings: ['anchor-platform', 'orbital-platform', 'zenith-platform', 'foundry-bay'], liftTicks: 30, landTicks: 30, flySpeed: 800 },
   ],
   factions: [
     {
@@ -93,7 +93,7 @@ export const rtsScifi: RulesetInput = {
     // ---- Halcyon Ascendancy
     { id: 'fabricator', name: 'Fabricator', faction: HC, role: 'worker', layer: 'ground', producedAt: 'anchor-platform', cost: { minerals: 50 }, buildTicks: 120, hp: 45, armour: arm('light', 0), sightTiles: 6, speed: 2400, supply: 1, attack: hit('kinetic', 5, 15, 1, ['ground']), harvest, builds: hcBuilds },
     { id: 'blade-sentinel', name: 'Blade Sentinel', faction: HC, role: 'melee', layer: 'ground', producedAt: 'foundry-bay', cost: { minerals: 100 }, buildTicks: 200, hp: 100, armour: arm('armoured', 1), sightTiles: 6, speed: 2300, supply: 2, attack: hit('energy', 16, 15, 1, ['ground']) },
-    { id: 'pulse-rifleman', name: 'Pulse Rifleman', faction: HC, role: 'ranged', layer: 'ground', producedAt: 'foundry-bay', cost: { minerals: 50 }, buildTicks: 180, hp: 45, armour: arm('light', 0), sightTiles: 7, speed: 2400, supply: 1, attack: hit('kinetic', 6, 10, 5, ['ground', 'air']) },
+    { id: 'pulse-rifleman', name: 'Pulse Rifleman', faction: HC, role: 'ranged', layer: 'ground', producedAt: 'foundry-bay', cost: { minerals: 60 }, buildTicks: 180, hp: 45, armour: arm('light', 0), sightTiles: 7, speed: 2400, supply: 1, attack: hit('kinetic', 6, 11, 5, ['ground', 'air']) },
     { id: 'arcwright', name: 'Arcwright', faction: HC, role: 'caster', layer: 'ground', producedAt: 'lattice-lab', requires: ['lattice-lab'], cost: { minerals: 50, gas: 100 }, buildTicks: 300, hp: 40, armour: arm('light', 0), sightTiles: 9, speed: 2400, supply: 2, attack: hit('energy', 8, 20, 4, ['ground', 'air']), energy: { max: 200, start: 50, regenPerSecond: 1 }, spells: ['arc-lance', 'drag-field'] },
     { id: 'lance-walker', name: 'Lance Walker', faction: HC, role: 'siege', layer: 'ground', producedAt: 'foundry-bay', requires: ['lattice-lab'], cost: { minerals: 150, gas: 100 }, buildTicks: 350, hp: 175, armour: arm('massive', 1), sightTiles: 10, speed: 1900, supply: 3, attack: hit('blast', 40, 30, 11, ['ground'], { minRangeTiles: 2, splashRadiusTiles: 1, projectileSpeed: 12000 }) },
     { id: 'skimmer', name: 'Skimmer', faction: HC, role: 'air', layer: 'air', producedAt: 'launch-cradle', cost: { minerals: 150, gas: 100 }, buildTicks: 340, hp: 120, armour: arm('armoured', 0), sightTiles: 8, speed: 3600, supply: 2, attack: hit('energy', 10, 12, 4, ['ground', 'air'], { projectileSpeed: 16000 }) },
@@ -109,13 +109,16 @@ export const rtsScifi: RulesetInput = {
   ],
   buildings: [
     // ---- Halcyon Ascendancy
-    { id: 'anchor-platform', name: 'Anchor Platform', faction: HC, role: 'town-hall', placeOn: 'open-ground', footprint: { w: 4, h: 3 }, cost: { minerals: 400 }, buildTicks: 1000, hp: 1500, armour: arm('structure', 1), sightTiles: 9, supplyProvided: 10, dropOff: ['minerals', 'gas'], produces: ['fabricator'] },
+    { id: 'anchor-platform', name: 'Anchor Platform', faction: HC, role: 'town-hall', placeOn: 'open-ground', footprint: { w: 4, h: 3 }, cost: { minerals: 400 }, buildTicks: 1000, hp: 1500, armour: arm('structure', 1), sightTiles: 9, supplyProvided: 10, dropOff: ['minerals', 'gas'], produces: ['fabricator'], upgradesTo: 'orbital-platform' },
     { id: 'conduit-spire', name: 'Conduit Spire', faction: HC, role: 'supply', placeOn: 'open-ground', footprint: { w: 2, h: 2 }, cost: { minerals: 100 }, buildTicks: 350, hp: 400, armour: arm('structure', 1), sightTiles: 5, supplyProvided: 8 },
     { id: 'foundry-bay', name: 'Foundry Bay', faction: HC, role: 'production', placeOn: 'open-ground', footprint: { w: 3, h: 3 }, requires: ['conduit-spire'], cost: { minerals: 150 }, buildTicks: 650, hp: 1000, armour: arm('structure', 1), sightTiles: 7, produces: ['blade-sentinel', 'pulse-rifleman', 'lance-walker'] },
-    { id: 'lattice-lab', name: 'Lattice Lab', faction: HC, role: 'tech', placeOn: 'open-ground', footprint: { w: 3, h: 3 }, requires: ['foundry-bay'], cost: { minerals: 150, gas: 100 }, buildTicks: 700, hp: 850, armour: arm('structure', 1), sightTiles: 7, produces: ['arcwright'], researches: ['focused-optics', 'layered-plating', 'wide-scan'] },
+    { id: 'lattice-lab', name: 'Lattice Lab', faction: HC, role: 'tech', placeOn: 'open-ground', footprint: { w: 3, h: 3 }, requires: ['foundry-bay'], cost: { minerals: 150, gas: 100 }, buildTicks: 700, hp: 850, armour: arm('structure', 1), sightTiles: 7, produces: ['arcwright'], researches: ['focused-optics', 'layered-plating', 'wide-scan', 'bulwark-plating', 'overcharge-cells'] },
     { id: 'launch-cradle', name: 'Launch Cradle', faction: HC, role: 'air-field', placeOn: 'open-ground', footprint: { w: 3, h: 3 }, requires: ['lattice-lab'], cost: { minerals: 150, gas: 100 }, buildTicks: 700, hp: 1000, armour: arm('structure', 1), sightTiles: 7, produces: ['skimmer', 'hauler-skiff'] },
     { id: 'pulse-turret', name: 'Pulse Turret', faction: HC, role: 'defence-tower', placeOn: 'open-ground', footprint: { w: 2, h: 2 }, requires: ['foundry-bay'], cost: { minerals: 100 }, buildTicks: 400, hp: 300, armour: arm('structure', 1), sightTiles: 11, attack: hit('energy', 20, 15, 7, ['ground', 'air'], { projectileSpeed: 16000 }) },
     { id: 'vent-siphon', name: 'Vent Siphon', faction: HC, role: 'extractor', placeOn: 'resource-node', footprint: { w: 3, h: 3 }, requires: ['anchor-platform'], cost: { minerals: 75 }, buildTicks: 480, hp: 450, armour: arm('structure', 1), sightTiles: 6, dropOff: ['gas'] },
+    // Town hall tiers (BuildingDef.upgradesTo): an upgrade costs the target's cost, takes its buildTicks and keeps the building in place.
+    { id: 'orbital-platform', name: 'Orbital Platform', faction: HC, role: 'town-hall', placeOn: 'open-ground', footprint: { w: 4, h: 3 }, requires: ['foundry-bay'], cost: { minerals: 150 }, buildTicks: 500, hp: 1800, armour: arm('structure', 1), sightTiles: 10, supplyProvided: 10, dropOff: ['minerals', 'gas'], produces: ['fabricator'], upgradesTo: 'zenith-platform' },
+    { id: 'zenith-platform', name: 'Zenith Platform', faction: HC, role: 'town-hall', placeOn: 'open-ground', footprint: { w: 4, h: 3 }, requires: ['lattice-lab'], cost: { minerals: 200, gas: 150 }, buildTicks: 650, hp: 2200, armour: arm('structure', 2), sightTiles: 11, supplyProvided: 10, dropOff: ['minerals', 'gas'], produces: ['fabricator'] },
     // ---- Hollow Brood
     { id: 'brood-nest', name: 'Brood Nest', faction: HB, role: 'town-hall', placeOn: 'open-ground', footprint: { w: 4, h: 3 }, cost: { minerals: 300 }, buildTicks: 1100, hp: 1250, armour: arm('structure', 1), sightTiles: 9, supplyProvided: 6, dropOff: ['minerals', 'gas'], produces: ['gnawer'] },
     { id: 'brood-pool', name: 'Brood Pool', faction: HB, role: 'supply', placeOn: 'open-ground', footprint: { w: 2, h: 2 }, cost: { minerals: 100 }, buildTicks: 300, hp: 300, armour: arm('structure', 0), sightTiles: 5, supplyProvided: 8 },
@@ -129,6 +132,8 @@ export const rtsScifi: RulesetInput = {
     { id: 'focused-optics', name: 'Focused Optics', faction: HC, researchedAt: 'lattice-lab', cost: { minerals: 100, gas: 100 }, researchTicks: 600, effects: [{ kind: 'stat', stat: 'damage', add: 2, roles: ['melee', 'ranged', 'air'] }] },
     { id: 'layered-plating', name: 'Layered Plating', faction: HC, researchedAt: 'lattice-lab', requires: ['focused-optics'], cost: { minerals: 150, gas: 150 }, researchTicks: 800, effects: [{ kind: 'stat', stat: 'armour', add: 1, roles: ['melee', 'ranged', 'siege', 'air'] }] },
     { id: 'wide-scan', name: 'Wide Scan', faction: HC, researchedAt: 'lattice-lab', cost: { minerals: 100, gas: 100 }, researchTicks: 500, effects: [{ kind: 'stat', stat: 'sight', add: 2, roles: ['ranged', 'air'] }] },
+    { id: 'bulwark-plating', name: 'Bulwark Plating', faction: HC, researchedAt: 'lattice-lab', requires: ['orbital-platform'], cost: { minerals: 100, gas: 75 }, researchTicks: 500, effects: [{ kind: 'stat', stat: 'hp', add: 200, roles: ['town-hall', 'defence-tower'] }] },
+    { id: 'overcharge-cells', name: 'Overcharge Cells', faction: HC, researchedAt: 'lattice-lab', requires: ['zenith-platform'], cost: { minerals: 200, gas: 150 }, researchTicks: 700, effects: [{ kind: 'stat', stat: 'damage', add: 1, roles: ['melee', 'ranged', 'siege', 'air'] }] },
     { id: 'sharpened-claws', name: 'Sharpened Claws', faction: HB, researchedAt: 'gene-vault', cost: { minerals: 100, gas: 100 }, researchTicks: 600, effects: [{ kind: 'stat', stat: 'damage', add: 2, roles: ['melee', 'ranged', 'air'] }] },
     { id: 'thick-carapace', name: 'Thick Carapace', faction: HB, researchedAt: 'gene-vault', requires: ['sharpened-claws'], cost: { minerals: 150, gas: 150 }, researchTicks: 800, effects: [{ kind: 'stat', stat: 'armour', add: 1, roles: ['melee', 'ranged', 'siege', 'air'] }] },
     { id: 'keen-senses', name: 'Keen Senses', faction: HB, researchedAt: 'gene-vault', cost: { minerals: 100, gas: 100 }, researchTicks: 500, effects: [{ kind: 'stat', stat: 'sight', add: 2, roles: ['ranged', 'air'] }] },

@@ -9,11 +9,12 @@ import { App } from './App';
 
 /**
  * T-407 spec-text parity: the UI strings the spec quotes are checked against the rulings (R-a as amended by R-p).
- * Source of the quotes: DIRECTORCRAFT_SPEC.md ("2 of 3 ready", "Reinforce to 3") and the status rule ("Live Kiro: not verified").
+ * Source of the quotes: DIRECTORCRAFT_SPEC.md ("2 of 3 ready", "Set desired capacity to 3") and the status rule ("Live Kiro: not verified").
+ * R-v: "Reinforce to N" became "Set desired capacity to N"; the legacy `reinforce` id stays registered (hidden) so old journals replay.
  */
 const repo = resolve(import.meta.dirname, '../../..');
 
-describe('"N of T ready" appears only when T units are in service (R-p)', () => {
+describe('"N of T ready" appears only when T instances are in service (R-p)', () => {
   it('property: the label reads "N of T ready" exactly when inService = T, and otherwise says what it counts', () => {
     fc.assert(
       fc.property(fc.integer({ min: 1, max: 4 }), fc.integer({ min: 0, max: 4 }), fc.integer({ min: 0, max: 4 }), fc.boolean(), (target, inService, healthy, requested) => {
@@ -22,7 +23,7 @@ describe('"N of T ready" appears only when T units are in service (R-p)', () => 
         if (inService === target) expect(label).toBe(`${ready} of ${target} ready`);
         else {
           expect(label).not.toMatch(/ ready$/);
-          // more in service than asked for: a scale-in is removing units (RA1 L-6)
+          // more in service than asked for: a scale-in is removing instances (RA1 L-6)
           if (inService > target) expect(label).toBe(`Scaling in to ${target}: ${ready} healthy, ${inService} in service`);
           else expect(label).toBe(`${ready} healthy of ${target} ${requested ? 'requested' : 'desired'}, ${inService} in service`);
         }
@@ -30,7 +31,7 @@ describe('"N of T ready" appears only when T units are in service (R-p)', () => 
     );
   });
 
-  it('driven through the real fleet: Reinforce to 3, step the simulator; "2 of 3 ready" then "3 of 3 ready", never before three are in service', () => {
+  it('driven through the real fleet: Set desired capacity to 3, step the simulator; "2 of 3 ready" then "3 of 3 ready", never before three are in service', () => {
     const core = createCore({ registrations: [registerAws()], clock: createManualClock(10), store: createMemoryStore() });
     const labels: string[] = [];
     const seenAt = (): void => {
@@ -40,7 +41,7 @@ describe('"N of T ready" appears only when T units are in service (R-p)', () => 
     };
     seenAt();
     expect(labels[0]).toBe('2 of 2 ready'); // baseline: two in service and healthy, nothing requested
-    const r = core.dispatch({ commandId: 'r1', domain: 'aws', capability: 'reinforce', entityIds: [ID.asg], args: { size: 3 }, origin: 'command-card' });
+    const r = core.dispatch({ commandId: 'r1', domain: 'aws', capability: 'set-desired-capacity', entityIds: [ID.asg], args: { desiredCapacity: 3 }, origin: 'command-card' });
     expect(r.ok).toBe(true);
     seenAt();
     expect(labels.at(-1)).toBe('2 healthy of 3 requested, 2 in service');
@@ -51,17 +52,26 @@ describe('"N of T ready" appears only when T units are in service (R-p)', () => 
     expect(labels).toContain('2 of 3 ready');
     expect(labels.at(-1)).toBe('3 of 3 ready');
     expect(labels.indexOf('2 of 3 ready')).toBeLessThan(labels.indexOf('3 of 3 ready'));
-    // no label before the third unit is in service uses the word "ready" for a count of 3
+    // no label before the third instance is in service uses the word "ready" for a count of 3
     for (const l of labels.slice(0, labels.indexOf('2 of 3 ready'))) expect(l).not.toMatch(/of 3 ready/);
   });
 });
 
-describe('"Reinforce to N"', () => {
-  it('the command card is "Reinforce to 3" and every size 1..4 reads its real N in queue and result text', () => {
+describe('"Set desired capacity to N"', () => {
+  it('the command card is "Set desired capacity to 3" and every size reads its real N in queue and result text', () => {
+    const cap = registerAws().capabilities?.find((c) => c.id === 'set-desired-capacity');
+    expect(cap?.label).toBe('Set desired capacity to 3');
+    expect(cap?.card).toBeUndefined();
+    for (const n of [0, 1, 2, 3, 4]) expect(capacityLabel('set-desired-capacity', { size: n })).toBe(`Set desired capacity to ${n}`);
+    expect(capacityLabel('set-desired-capacity')).toBe('Set desired capacity to 3');
+    expect(capacityLabel('terminate-instance')).toBe('Terminate instance in Auto Scaling group');
+  });
+
+  it('the old "Reinforce to 3" is hidden from the card but still registered, so journals written before R-v replay', () => {
     const cap = registerAws().capabilities?.find((c) => c.id === 'reinforce');
     expect(cap?.label).toBe('Reinforce to 3');
+    expect(cap?.card).toBe(false);
     for (const n of [1, 2, 3, 4]) expect(capacityLabel('reinforce', { size: n })).toBe(`Reinforce to ${n}`);
-    expect(capacityLabel('reinforce')).toBe('Reinforce to 3');
   });
 });
 
@@ -86,7 +96,11 @@ describe('"Live Kiro: not verified" with its one-line explanation', () => {
 
 describe('no user-visible string contains an internal reason code (X4)', () => {
   const FORBIDDEN = /no-op|no-target|ineligible/i;
-  const PACKAGES = ['surface', 'domain-film', 'domain-crew', 'domain-aws', 'widget-timeline'];
+  // surface, the timeline widget and every packages/domain-* found on disk, so a new domain is scanned without editing this list
+  // domain-rts keeps internal reason codes ('no-target', 'no-op') as lookup keys and translates them in reasons-ui.ts; its own test
+  // (capabilities.test.ts, FORBIDDEN_WORDS) checks the translated sentences, which this literal scan cannot tell apart from the keys.
+  const OWN_REASON_TEST = new Set(['domain-rts']);
+  const PACKAGES = ['surface', 'widget-timeline', ...readdirSync(join(repo, 'packages')).filter((n) => /^domain-/.test(n) && !OWN_REASON_TEST.has(n)).sort()];
 
   function* sources(dir: string): Generator<string> {
     for (const name of readdirSync(dir)) {

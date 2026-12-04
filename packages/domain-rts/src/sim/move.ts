@@ -2,7 +2,7 @@ import type { Layer } from '../ruleset';
 import type { SystemContext } from './context';
 import { TILE, approach, clamp, dist, dist2, facingOf, fdiv, idiv, isqrt, stepLength } from './fixed';
 import { inBounds, walkable } from './map';
-import { getNavGrid, findPath, toWaypoints, type NavGrid } from './path';
+import { getNavGrid, findPath, smoothPath, toWaypoints, type NavGrid } from './path';
 import type { Entity, EngineState, Nav, Order } from './state';
 
 /**
@@ -292,7 +292,8 @@ function computePath(ctx: SystemContext, e: Entity, nav: Nav): boolean {
       nav.state = 'failed';
       return false;
     }
-    const wps = toWaypoints(g, res.tiles);
+    // A route that already got stuck once is walked tile by tile: the safe fallback when a shortcut misjudged a corner.
+    const wps = toWaypoints(g, nav.repaths === 0 ? smoothPath(g, res.tiles) : res.tiles);
     if (!res.partial) {
       if (wps.length >= 2) {
         wps[wps.length - 2] = nav.gx;

@@ -1,6 +1,10 @@
 import type { DomainRegistration, StateView } from '@directorcraft/core';
 import { filmMinimap } from './stage/minimap';
-import { surfaceArgs, surfaceHelp, surfaceInspector, surfacePanel, surfaceProbe, surfaceQueueLabel, surfaceRenderer, surfaceShortcut } from '@directorcraft/surface';
+import { surfaceArgs, surfaceHelp, surfaceInspector, surfacePanel, surfaceProbe, surfaceQueueLabel, surfaceRenderer, surfaceShortcut, surfaceWidget } from '@directorcraft/surface';
+import { makeCasterWidget } from './caster/CasterWidget';
+import type { ImageService } from '@directorcraft/shared';
+import { filmLook } from './film';
+import { describeLook, HAIR_STYLE_LABEL, HEADWEAR_LABEL, POSE_LABEL, type LookPatch } from './cast';
 import { filmBase, filmState } from './film';
 import { cameraView, directorView, renderedPositions, scenePlayer, stageStatus } from './player';
 import { performerPositionAt } from './shot';
@@ -9,6 +13,7 @@ import { makeStageContract } from './stage/geometry';
 import { Stage } from './stage/Stage';
 import { Transport } from './Transport';
 import { CameraPanel, CuePicker, ShotPanel, WaypointsPanel } from './panels';
+import { objectParts, type ObjectOptions } from './objects';
 
 const moveShortcut = surfaceShortcut({ id: 'film-move', examples: MOVE_EXAMPLES, parse: parseMove });
 
@@ -20,16 +25,33 @@ const probes = [
   surfaceProbe({ name: 'stageReady', fn: () => stageStatus.ready }),
   surfaceProbe({ name: 'filmCamera', fn: () => ({ ...cameraView.get(), director: directorView.get() }) }),
   surfaceProbe({ name: 'filmPlayer', fn: () => ({ playing: scenePlayer.isPlaying(), time: scenePlayer.time(), looping: scenePlayer.isLooping() }) }),
+  surfaceProbe({ name: 'filmLook', fn: (view: StateView, performerId: string) => filmLook(view, performerId) }),
 ];
 
+export interface FilmOptions {
+  /** 3D objects (double-click the floor): `service` makes them from words or pictures (the host composes the fal.ai add-on), `store` keeps the files. Shapes and imports work without either. */
+  readonly objects?: ObjectOptions | undefined;
+  /** Picture service for the Character Caster (the host composes the fal.ai add-on). Without it, looks and poses still work and designs can be uploaded. */
+  readonly images?: ImageService | undefined;
+}
+
 /** Complete FilmCraft registration: shot model + capabilities (film.ts) plus the R3F stage, transport, shortcut and probes. */
-export function buildFilmRegistration(): DomainRegistration {
+export function buildFilmRegistration(opts: FilmOptions = {}): DomainRegistration {
   const base = filmBase();
+  const objects = objectParts(opts.objects);
   return {
     ...base,
+    capabilities: [...(base.capabilities ?? []), ...objects.capabilities],
+    archetypes: [...(base.archetypes ?? []), ...objects.archetypes],
+    widgets: [
+      ...(base.widgets ?? []),
+      surfaceWidget({ id: 'caster', title: 'Character Caster', slot: 'caster', component: makeCasterWidget(opts.images) }),
+      ...objects.widgets,
+    ],
     renderers: [
       surfaceRenderer({
         id: 'film-stage',
+        title: 'Blocking stage',
         component: Stage,
         minimap: filmMinimap,
         // Static fallback; the stage binds a camera-bound contract while mounted.
@@ -38,9 +60,9 @@ export function buildFilmRegistration(): DomainRegistration {
     ],
     resources: [
       // The id (perf-1, cmd-3:performer) and the colour code are internal; the name and type are what a person reads (RA1 L-4).
-      surfaceInspector({ hideId: true, hideProps: ['color'] }),
+      surfaceInspector({ hideId: true, hideProps: ['color', 'asset', 'editedBy'] }),
       surfaceHelp({
-        line: 'Click a performer, or drag a box around several, then right-click anywhere on the floor (or press Move to… and click) to send them there. Marks A, B and C are presets: click right on one to snap to it, anywhere else is a free point. Waypoint dots on the stage can be dragged. Open Timeline (top bar) to scrub and drag cues. Build adds a performer.',
+        line: 'Click a performer, or drag a box around several, then right-click anywhere on the floor (or press Move to… and click) to send them there. Marks A, B and C are presets: click right on one to snap to it, anywhere else is a free point. Waypoint dots on the stage can be dragged. Hold Alt (Option) and drag to turn the camera, or use the sphere in the corner; the director camera on the stage can be dragged too. Open Timeline (top bar) to scrub and drag cues. Build adds a performer. Double-click empty floor to add a 3D object there: a shape, a file (GLB, OBJ, STL, PLY, splat), one from your library, or one made from words or a picture; or drop a 3D file on the floor.',
         idle: 'Click a performer, or drag a box around several to select. Shift-click adds. Right-click the floor to send the selection there.',
         selected: 'Right-click anywhere on the floor to send them there, drag a selected performer to a spot, or press Move to… below and click a spot. Marks A, B and C are presets.',
       }),
@@ -66,8 +88,22 @@ export function buildFilmRegistration(): DomainRegistration {
           return `Move ${who} to ${t?.mark ? `mark ${t.mark}` : `(${t?.x}, ${t?.y})`}`;
         },
       }),
+      surfaceQueueLabel({
+        capabilityId: 'set-look',
+        describe: ({ entityIds, args, view }) => {
+          const who = entityIds.map((id) => view.entity(id)?.label ?? id).join(', ');
+          const a = args as LookPatch;
+          const keys = Object.keys(a).filter((k) => a[k as keyof LookPatch] !== undefined);
+          if (keys.length === 1 && a.pose) return `Pose ${who}: ${POSE_LABEL[a.pose]}`;
+          if (keys.length === 1 && a.hairStyle) return `Hair style for ${who}: ${HAIR_STYLE_LABEL[a.hairStyle]}`;
+          if (keys.length === 1 && a.headwear) return `Hat for ${who}: ${HEADWEAR_LABEL[a.headwear]}`;
+          const first = entityIds[0];
+          return first ? `Set the look of ${who} (${describeLook({ ...filmLook(view, first), ...a }).slice(0, 80)}…)` : undefined;
+        },
+      }),
       surfaceQueueLabel({ capabilityId: 'set-shot-length', describe: ({ args }) => `Set the shot length to ${(args as { seconds?: number }).seconds} s` }),
       moveShortcut,
+      ...objects.resources,
       ...probes,
     ],
   };

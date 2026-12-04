@@ -48,6 +48,8 @@ interface NodeInfo {
 }
 
 const REACH = 18;
+/** Stock of an extractor resource above which its workers are moved to the mines. */
+const PILED_VENT = 600;
 
 function reachableNodes(m: Mind): Map<string, NodeInfo[]> {
   const out = new Map<string, NodeInfo[]>();
@@ -68,6 +70,12 @@ function reachableNodes(m: Mind): Map<string, NodeInfo[]> {
   return out;
 }
 
+/** Oil workers per extractor once a shipyard stands (warships cost oil); 0 for a faction without one. */
+const navalOil = (m: Mind): number => {
+  const yard = m.roles['shipyard'];
+  return m.prm.naval === 1 && yard !== undefined && (m.view.done.get(yard) ?? 0) > 0 ? 2 : 0;
+};
+
 /** Desired workers per resource id and the total (builders included). */
 function plan(m: Mind, nodes: Map<string, NodeInfo[]>): { want: Map<string, number>; total: number } {
   const want = new Map<string, number>();
@@ -78,7 +86,9 @@ function plan(m: Mind, nodes: Map<string, NodeInfo[]>): { want: Map<string, numb
     const capacity = list.reduce((s, n) => s + n.cap, 0);
     const vent = r.nodeRole === 'node-vent';
     const perBase = vent ? 0 : (m.order.workers[r.id] ?? 3);
-    const desired = vent ? Math.min(capacity, list.length * m.order.extractorWorkers) : Math.min(capacity, perBase * bases);
+    // a vent resource piled up past the point of use is left alone: its workers go back to the mines
+    const piled = vent && (m.state.players[m.me]?.resources[r.id] ?? 0) >= PILED_VENT;
+    const desired = vent ? (piled ? 0 : Math.min(capacity, list.length * Math.max(m.order.extractorWorkers, navalOil(m)))) : Math.min(capacity, perBase * bases);
     want.set(r.id, desired);
     total += desired;
   }

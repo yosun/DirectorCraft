@@ -83,6 +83,12 @@ export const BuildingDefSchema = z.strictObject({
   produces: Refs,
   researches: Refs,
   attack: AttackSchema.nullable().default(null),
+  /**
+   * The building this one becomes in place (a town hall tier). The target keeps the role, footprint and place rule of this one.
+   * An upgrade costs the target's `cost`, takes the target's `buildTicks`, needs the target's `requires`, and the building stays
+   * where it is and alive while it runs. The target is never built from scratch (no worker lists it in `builds`).
+   */
+  upgradesTo: IdSchema.optional(),
 });
 
 export const ResourceDefSchema = z.strictObject({
@@ -124,6 +130,10 @@ const SpellEffectSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('buff'), stat: z.enum(UPGRADE_STATS), add: z.int(), durationTicks: Ticks, radiusTiles: Count.max(8).default(0) }),
   z.strictObject({ kind: z.literal('summon'), unit: IdSchema, count: z.int().min(1).max(8), lifetimeTicks: Ticks }),
   z.strictObject({ kind: z.literal('reveal'), radiusTiles: z.int().min(1).max(12), durationTicks: Ticks }),
+  /** The target unit (or the caster) cannot be targeted by an enemy outside a detection circle for `durationTicks`. */
+  z.strictObject({ kind: z.literal('invisibility'), durationTicks: Ticks }),
+  /** Enemy invisible units inside the circle can be targeted for `durationTicks`. It shows no map and uncovers no fog. */
+  z.strictObject({ kind: z.literal('detection'), radiusTiles: z.int().min(1).max(12), durationTicks: Ticks }),
 ]);
 
 export const SpellDefSchema = z.strictObject({
@@ -137,6 +147,8 @@ export const SpellDefSchema = z.strictObject({
   target: z.enum(['self', 'unit', 'point']),
   /** Upgrade id that unlocks it; omitted when available from the start. */
   requires: IdSchema.optional(),
+  /** Auto-cast is on for new casters of this spell. The player can switch it per unit on the card. */
+  autoCast: z.boolean().default(false),
   effect: SpellEffectSchema,
 });
 

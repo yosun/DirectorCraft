@@ -41,6 +41,7 @@ describe('rts-fantasy spells', () => {
     const adept = put(s, 0, 'caster', C, C);
     adept.energy = adept.maxEnergy;
     adept.data.st = 'passive'; // casters shoot on their own otherwise, which would blur the numbers
+    delete adept.data.auto; // mending-light is auto-cast by default (`autoCast`); these tests cast by hand
     return { s, adept };
   };
 

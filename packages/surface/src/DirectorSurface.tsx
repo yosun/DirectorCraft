@@ -42,7 +42,8 @@ import { acceptsQueue, DOUBLE_TAP_MS, withQueue } from './gestures';
 import { createPointerMachine, type PointerAction } from './pointer';
 import { createSurfaceViewState, type LastResult, type SurfaceViewState } from './viewState';
 import './surface.css';
-import './rts.css';
+import './realtime.css';
+import './hud.css';
 
 export interface DirectorSurfaceProps {
   /** Exactly one domain registration per core instance (R-i). */
@@ -104,7 +105,7 @@ declare global {
   }
 }
 
-/** Plain sentences for the Help panel, shown only on a surface that has these gestures switched on (RTS options). */
+/** Plain sentences for the Help panel, shown only on a surface that has these gestures switched on (real-time options). */
 const GESTURE_HELP: readonly string[] = [
   'Hold Shift while you give an order (click its button, press its key, right-click or click the target) to queue it behind the current order.',
   'Double-click a unit, or Ctrl+click it, to select every unit of that kind on screen. Ctrl+Shift+click adds them to the selection.',
@@ -127,9 +128,9 @@ export function DirectorSurface({ core, theme, viewState: given, storage, initia
   /** G-RTS-63: false when the domain's commands are all final by design (or it says so): no Undo, no Redo, Ctrl+Z is left to the browser. */
   const histOn = historyEnabled(core, domain);
   const options = optionsOf(core, domain);
-  const rtsCard = hasCommandCard(reg);
-  /** Any opt-in RTS feature: gestures with timing and modifiers, hotkeys, mixed-selection orders. A domain that registered none keeps the plain surface. */
-  const rtsMode = rtsCard || !!options;
+  const cardMode = hasCommandCard(reg);
+  /** Any opt-in real-time feature: gestures with timing and modifiers, hotkeys, mixed-selection orders. A domain that registered none keeps the plain surface. */
+  const realtimeMode = cardMode || !!options;
   const [confirmCap, setConfirmCap] = useState<string | null>(null);
   const [keysOpen, setKeysOpen] = useState(false);
   const lastGroupKey = useRef<{ n: number; t: number } | null>(null);
@@ -504,7 +505,7 @@ export function DirectorSurface({ core, theme, viewState: given, storage, initia
       const keep = vs.placing.keep || shift;
       if (keep) return; // Shift keeps placing: same building, same builder, ready for the next click
       const created = Object.values(core.getState().entities).filter((e) => e.createdBy === res.outcome.commandId).map((e) => e.id);
-      ownVs.set({ placing: null, cardPage: null, ...(created.length && !rtsCard ? { selection: created } : {}) });
+      ownVs.set({ placing: null, cardPage: null, ...(created.length && !cardMode ? { selection: created } : {}) });
       setPlacePoint(null);
       setPaletteOpen(false);
     }
@@ -537,8 +538,8 @@ export function DirectorSurface({ core, theme, viewState: given, storage, initia
       if (!target) continue;
       anyTarget = true;
       // A mixed selection (G-RTS-62): in an RTS surface the order goes to the units that can take it instead of failing for all of them.
-      const ids = rtsMode && sel.length ? commandEntities(c, sel, view, ownVs.get().subgroup) : sel;
-      if (rtsMode && sel.length && !ids.length) continue;
+      const ids = realtimeMode && sel.length ? commandEntities(c, sel, view, ownVs.get().subgroup) : sel;
+      if (realtimeMode && sel.length && !ids.length) continue;
       const el = explain(c, ids);
       if (!el.ok) {
         blocked.push({ label: c.label, reason: el.reason, ids: el.entityIds });
@@ -549,7 +550,7 @@ export function DirectorSurface({ core, theme, viewState: given, storage, initia
         blocked.push({ label: c.label, reason: `${c.label} needs options first: open its card in the Commands box and fill them in.`, ids: [] });
         continue;
       }
-      runArmed({ capability: c.id, label: c.label, pick: pt, args: withQueue(c, a.args, shift), origin: 'viewport', ...(rtsMode ? { entityIds: ids } : {}) }, { type: pt, ...target });
+      runArmed({ capability: c.id, label: c.label, pick: pt, args: withQueue(c, a.args, shift), origin: 'viewport', ...(realtimeMode ? { entityIds: ids } : {}) }, { type: pt, ...target });
       return;
     }
     const fail = (reason: string, ids: readonly string[] = []) =>
@@ -629,7 +630,7 @@ export function DirectorSurface({ core, theme, viewState: given, storage, initia
           // Shift on the target click queues the order behind the current one and keeps the command armed for the next click (RTS surfaces).
           const armedCap = core.registry.capability(domain, armed.capability) as CapabilityRegistration | undefined;
           const queued = a.shift && armedCap && acceptsQueue(armedCap) ? { ...armed, args: withQueue(armedCap, armed.args ?? (defaultArgs(armedCap) as { args?: unknown }).args ?? {}, true) } : armed;
-          ownVs.set({ armed: a.shift && rtsMode ? armed : null });
+          ownVs.set({ armed: a.shift && realtimeMode ? armed : null });
           const res = runArmed(queued, { type: armed.pick, ...t });
           if (!res.ok && ownVs.get().last) ownVs.set({ last: { ...ownVs.get().last!, near: 'viewport' } });
           if (res.ok && ownVs.get().formCap === armed.capability) ownVs.set({ formCap: null });
@@ -643,7 +644,7 @@ export function DirectorSurface({ core, theme, viewState: given, storage, initia
     const r = boxRef.current?.getBoundingClientRect();
     const point = { x: e.clientX - (r?.left ?? 0), y: e.clientY - (r?.top ?? 0) };
     pointerAt.current = point;
-    return { point, shift: e.shiftKey, ...(rtsMode ? { ctrl: !!(e as { ctrlKey?: boolean }).ctrlKey || !!(e as { metaKey?: boolean }).metaKey, t: Date.now() } : {}) };
+    return { point, shift: e.shiftKey, ...(realtimeMode ? { ctrl: !!(e as { ctrlKey?: boolean }).ctrlKey || !!(e as { metaKey?: boolean }).metaKey, t: Date.now() } : {}) };
   };
 
   // ---------------------------------------------------------------- keyboard (control groups only while the surface has focus)
@@ -664,7 +665,7 @@ export function DirectorSurface({ core, theme, viewState: given, storage, initia
         cardPage: !!v.cardPage,
         overlayOpen: v.overlay !== null,
         selectionCount: v.selection.length,
-        rts: rtsMode,
+        realtime: realtimeMode,
         hasEscMenu: !!options?.escOverlay && overlaySpecs.some((o) => o.id === options.escOverlay),
       });
       if (target === 'placing' || target === 'armed') ownVs.set({ armed: null, placing: null, cardPage: null });
@@ -685,21 +686,21 @@ export function DirectorSurface({ core, theme, viewState: given, storage, initia
       return;
     }
     // Shift+digit gives "!" in e.key, so an RTS surface (which uses Shift+N to add to a group) reads the digit from the key chord.
-    const digit = rtsMode ? chordOfEvent(e.nativeEvent).key : e.key;
+    const digit = realtimeMode ? chordOfEvent(e.nativeEvent).key : e.key;
     if (!/^[0-9]$/.test(digit) || e.altKey || e.metaKey) return;
     const n = Number(digit);
     if (e.ctrlKey) {
       e.preventDefault();
       if (ownVs.get().selection.length) ownVs.setGroup(n, ownVs.get().selection);
     } else if (e.shiftKey) {
-      if (!rtsMode) return;
+      if (!realtimeMode) return;
       e.preventDefault();
       if (ownVs.get().selection.length) ownVs.setGroup(n, [...ownVs.group(n), ...ownVs.get().selection]);
     } else {
       const ids = ownVs.group(n);
       if (ids.length) select(ids);
       // A second press of the same group key inside the double-tap window centres the camera on the group (G-RTS-58).
-      if (rtsMode && ids.length) {
+      if (realtimeMode && ids.length) {
         const now = Date.now();
         const prev = lastGroupKey.current;
         lastGroupKey.current = { n, t: now };
@@ -718,7 +719,7 @@ export function DirectorSurface({ core, theme, viewState: given, storage, initia
   };
   const onMapKey = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.target !== e.currentTarget || e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.key === 'Tab' && rtsMode) {
+    if (e.key === 'Tab' && realtimeMode) {
       // Tab cycles the active subgroup of a mixed selection (G-RTS-62). With one kind selected it is the normal focus key, so keyboard users are never trapped.
       const subs = subgroupsOf(ownVs.get().selection, view);
       if (subs.length > 1) {
@@ -912,7 +913,7 @@ export function DirectorSurface({ core, theme, viewState: given, storage, initia
   // up to 2 s of game time away). So the card is also rebuilt when the engine tick moves, at most four times a second and never while paused.
   const [cardTick, setCardTick] = useState(0);
   useEffect(() => {
-    if (!rtsCard) return undefined;
+    if (!cardMode) return undefined;
     let last = tickRef.current?.();
     const id = window.setInterval(() => {
       const t = tickRef.current?.();
@@ -922,9 +923,9 @@ export function DirectorSurface({ core, theme, viewState: given, storage, initia
       }
     }, 250);
     return () => window.clearInterval(id);
-  }, [rtsCard]);
+  }, [cardMode]);
   const makeCard = () =>
-    rtsCard
+    cardMode
       ? buildCard({
           reg,
           options,
@@ -942,10 +943,10 @@ export function DirectorSurface({ core, theme, viewState: given, storage, initia
   const makeCardRef = useRef(makeCard);
   makeCardRef.current = makeCard;
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const cardModel = useMemo(makeCard, [rtsCard, reg, options, view, vs.selection, vs.cardPage, vs.subgroup, cardTick]);
+  const cardModel = useMemo(makeCard, [cardMode, reg, options, view, vs.selection, vs.cardPage, vs.subgroup, cardTick]);
   // A card page belongs to the kind of unit it was opened for: when the selection changes to other kinds the card shows the root page again,
   // so a stale page never shows only "Back" (G-RTS-151). Same kinds, more or fewer units: the page stays.
-  const selectedKinds = rtsCard ? [...subgroupsOf(vs.selection, view)].sort().join('\u0000') : '';
+  const selectedKinds = cardMode ? [...subgroupsOf(vs.selection, view)].sort().join('\u0000') : '';
   const kindsBefore = useRef(selectedKinds);
   useEffect(() => {
     if (kindsBefore.current === selectedKinds) return;
@@ -966,9 +967,16 @@ export function DirectorSurface({ core, theme, viewState: given, storage, initia
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [cardModel, caps, view, vs.selection, vs.playhead],
   );
+  // When several cards need exactly the same selection, explain the next step once above them.
+  const sharedSelectionReason = useMemo(() => {
+    if (realtimeMode || !eligibilityMap) return;
+    const blocked = [...eligibilityMap.values()].filter((e) => !e.ok);
+    const firstReason = blocked[0]?.reason;
+    if (blocked.length > 1 && blocked.every((e) => e.fromSelection && e.reason === firstReason)) return firstReason;
+  }, [eligibilityMap, realtimeMode]);
 
   // ---------------------------------------------------------------- hotkey layer (G-RTS-53, G-RTS-73)
-  const keyLayer = rtsMode;
+  const keyLayer = realtimeMode;
   const onGroupDoubleTap = (ids: readonly string[]): void => void camera.centerOnEntities(ids);
   const settingsData = useSyncExternalStore(ownVs.settings.subscribe, ownVs.settings.get);
   const keySpecs = useMemo(
@@ -1114,12 +1122,15 @@ export function DirectorSurface({ core, theme, viewState: given, storage, initia
   const armedLabel = vs.armed?.pick ? `${vs.armed.label}: ${vs.armed.prompt ?? `click a ${vs.armed.pick}`}${armedCap?.irreversible ? ` ${armedCap.irreversible}` : ''}` : null;
 
   /** RTS layout: the map fills the window, resources on top, minimap, selection and commands in a bottom band, the rest in a drawer. */
-  const layoutRts = !!options && options.layout !== 'stacked';
+  const layoutRealtime = !!options && options.layout !== 'stacked';
+  // On a narrow stage, read the guide first. Mounting the domain dialog afterwards also gives it keyboard focus.
+  const guideCoversStage = vs.helpOpen && (size.w ? size.w <= 760 : globalThis.matchMedia?.('(max-width: 760px)').matches);
   const helpToggle = (
     <button className="dc-btn dc-help-btn" data-testid="help-toggle" aria-label="Help" aria-pressed={vs.helpOpen} title="How to select and command units" onClick={() => ownVs.setHelp(!vs.helpOpen)}>?</button>
   );
   const hintBar = (withHelp: boolean) => (
     <div className="dc-panel dc-hint" data-testid="hint-bar" data-hint-kind={hint.kind} data-hint-source={hint.source} aria-live="polite">
+      {withHelp && <span className="dc-hint-mode">{{ idle: 'Select', selected: 'Direct', armed: 'Target', placing: 'Place', result: 'Result' }[hint.kind]}</span>}
       <span className="dc-hint-text" data-testid="hint-text">{hint.text}</span>
       {(hint.kind === 'armed' || hint.kind === 'placing') && (
         <button className="dc-btn" data-testid="hint-cancel" onClick={() => ownVs.set({ armed: null, placing: null, cardPage: null })}>Cancel</button>
@@ -1128,13 +1139,13 @@ export function DirectorSurface({ core, theme, viewState: given, storage, initia
     </div>
   );
   const inspectorEl = (
-    <div className="dc-panel" data-testid="inspector" data-entity-id={first?.id ?? ''} data-selected-ids={vs.selection.join(',')}>
+    <div className="dc-panel dc-inspector" data-testid="inspector" data-entity-id={first?.id ?? ''} data-selected-ids={vs.selection.join(',')}>
       <h3 className="dc-title">Inspector</h3>
       {first ? (
         <>
           {entitySel.length > 1 && (
             <div data-testid="inspector-multi">
-              {rtsMode && entitySel.length > 8 ? `${entitySel.slice(0, 8).map((e) => e.label ?? e.id).join(', ')} and ${entitySel.length - 8} more` : entitySel.map((e) => e.label ?? e.id).join(', ')}
+              {realtimeMode && entitySel.length > 8 ? `${entitySel.slice(0, 8).map((e) => e.label ?? e.id).join(', ')} and ${entitySel.length - 8} more` : entitySel.map((e) => e.label ?? e.id).join(', ')}
             </div>
           )}
           <dl className="dc-kv" hidden={inspectorSpec.hideGrid}>
@@ -1162,23 +1173,23 @@ export function DirectorSurface({ core, theme, viewState: given, storage, initia
           </dl>
         </>
       ) : (
-        <div style={{ color: 'var(--dc-text-dim)' }} data-testid="inspector-empty">Nothing selected. Click something on the map to see its details here.</div>
+        <p className="dc-inspector-empty dc-dim" data-testid="inspector-empty">Select an entity on the map or in the Entities list to inspect it.</p>
       )}
       {renderPanels('inspector')}
     </div>
   );
   const drawerItem = (id: keyof typeof drawer, node: React.ReactNode) =>
-    layoutRts ? (
+    layoutRealtime ? (
       <div className="dc-drawer-item" id={`dc-drawer-${id}`} data-open={String(drawer[id])}>
         {node}
       </div>
     ) : (
       node
     );
-  const alertsView = rtsMode && (
+  const alertsView = realtimeMode && (
     <AlertsView
       feed={alerts}
-      show={options?.alerts && !layoutRts ? 4 : 3}
+      show={options?.alerts && !layoutRealtime ? 4 : 3}
       muted={options?.alerts?.sound ? settingsData.muted : null}
       onMute={(m) => ownVs.settings.setMuted(m)}
       onGo={(a) => a.at && cameraStore.centerOn(a.at)}
@@ -1200,15 +1211,17 @@ export function DirectorSurface({ core, theme, viewState: given, storage, initia
       data-capability={last?.capability ?? ''}
       data-origin={last?.origin ?? ''}
       role="status"
+      tabIndex={last && !layoutRealtime ? 0 : undefined}
+      aria-label={last && !layoutRealtime ? 'Command result' : undefined}
     >
       {last ? (
         <>
           <strong>{last.label}</strong> · {last.state} · <span data-testid="result-source">{last.source}</span>
           {last.reason ? <> · <span data-testid="result-reason">{last.reason}</span></> : null}
         </>
-      ) : (
+      ) : layoutRealtime ? (
         <span style={{ color: 'var(--dc-text-dim)' }}>No commands yet. Select a unit, then use the Commands box or right-click the map.</span>
-      )}
+      ) : null}
     </div>
   );
   const historyNote = !histOn && (
@@ -1226,7 +1239,7 @@ export function DirectorSurface({ core, theme, viewState: given, storage, initia
       aria-label={`${reg.label ?? domain} control surface`}
       data-testid="surface"
       data-theme={theme}
-      data-layout={layoutRts ? 'rts' : undefined}
+      data-layout={layoutRealtime ? 'realtime' : undefined}
       data-domain={domain}
       data-selected-ids={vs.selection.join(',')}
       data-armed={vs.armed?.pick ? vs.armed.capability : ''}
@@ -1238,7 +1251,7 @@ export function DirectorSurface({ core, theme, viewState: given, storage, initia
       onKeyDownCapture={() => alerts.markGesture()}
     >
       <header className="dc-top dc-panel" data-testid="toolbar">
-        <strong>{reg.label ?? domain}</strong>
+        <strong className="dc-world-name">{slot?.title ?? reg.label ?? domain}</strong>
         {canBuild && (
           <button className="dc-btn" data-testid="palette-toggle" aria-pressed={paletteOpen} onClick={() => setPaletteOpen((o) => !o)}>
             Build
@@ -1251,7 +1264,7 @@ export function DirectorSurface({ core, theme, viewState: given, storage, initia
             </button>
           ))}
         </div>
-        {!layoutRts && historyNote}
+        {!layoutRealtime && historyNote}
         {histOn && (
         <div className="dc-undo" role="group" aria-label="Undo and redo">
           <button className="dc-btn" data-testid="undo-last" disabled={undoPlan.kind !== 'undo'} onClick={undoLast} title="Undo the last command (Ctrl+Z)">
@@ -1283,9 +1296,9 @@ export function DirectorSurface({ core, theme, viewState: given, storage, initia
           />
         )}
         {renderPanels('controls')}
-        {layoutRts && hudTopPanels && <div className="dc-hudtop" data-testid="hud-top">{renderPanels('hud-top')}</div>}
+        {layoutRealtime && hudTopPanels && <div className="dc-hudtop" data-testid="hud-top">{renderPanels('hud-top')}</div>}
         <span className="dc-spacer" />
-        {layoutRts && (
+        {layoutRealtime && (
           <div className="dc-drawer-toggles" role="group" aria-label="Panels">
             {(
               [
@@ -1315,7 +1328,7 @@ export function DirectorSurface({ core, theme, viewState: given, storage, initia
             ))}
           </div>
         )}
-        {layoutRts && helpToggle}
+        {layoutRealtime && helpToggle}
         {onReset && (
           <button className="dc-btn" data-testid="reset-open" aria-haspopup="dialog" title="Start a new session in this domain (asks first)" onClick={() => setResetOpen(true)}>
             {resetLabel}
@@ -1324,7 +1337,7 @@ export function DirectorSurface({ core, theme, viewState: given, storage, initia
         <div data-testid="clock-slot" style={{ display: 'flex', gap: 4 }}>{renderPanels('clock')}</div>
       </header>
 
-      {layoutRts ? null : rtsMode || engineIssue ? (
+      {layoutRealtime ? null : realtimeMode || engineIssue ? (
         // Strips share the second grid row, so the surface layout does not shift when one appears.
         <div className="dc-strips">
           {hudTopPanels && (
@@ -1353,7 +1366,7 @@ export function DirectorSurface({ core, theme, viewState: given, storage, initia
       )}
       {keysOpen && <KeymapSettings domain={domain} specs={keySpecs} keymap={keymap} settings={ownVs.settings} onClose={() => setKeysOpen(false)} returnFocus={() => boxRef.current?.focus()} />}
 
-      <div className="dc-main" data-drawer={layoutRts ? String(Object.values(drawer).some(Boolean)) : undefined}>
+      <div className="dc-main" data-drawer={layoutRealtime ? String(Object.values(drawer).some(Boolean)) : undefined}>
         <div className="dc-center">
           <div
             ref={boxRef}
@@ -1383,7 +1396,7 @@ export function DirectorSurface({ core, theme, viewState: given, storage, initia
               if (e.target === e.currentTarget) setKbShown(false);
             }}
             onPointerDown={(e) => {
-              rootRef.current?.focus();
+              rootRef.current?.focus({ preventScroll: true });
               if (e.button !== 0) return;
               try {
                 e.currentTarget.setPointerCapture?.(e.pointerId);
@@ -1473,7 +1486,7 @@ export function DirectorSurface({ core, theme, viewState: given, storage, initia
                 <strong>{failure.label}: {failure.state}.</strong> {failure.reason}
               </div>
             )}
-            {vs.overlay && overlaySpecs.find((o) => o.id === vs.overlay) && (
+            {!guideCoversStage && vs.overlay && overlaySpecs.find((o) => o.id === vs.overlay) && (
               <OverlayFrame
                 key={vs.overlay}
                 spec={overlaySpecs.find((o) => o.id === vs.overlay)!}
@@ -1515,7 +1528,7 @@ export function DirectorSurface({ core, theme, viewState: given, storage, initia
               })}
           </div>
 
-          {layoutRts ? (
+          {layoutRealtime ? (
             // RTS layout: the last result and the hint are drawn over the foot of the map (a log of messages); the typed box lives in the drawer.
             <div className="dc-msgs" data-testid="messages">
               {engineBanner}
@@ -1524,15 +1537,15 @@ export function DirectorSurface({ core, theme, viewState: given, storage, initia
               {hintBar(false)}
             </div>
           ) : (
-            <div className="dc-panel">
+            <div className="dc-panel dc-shortcut-console">
               <ShortcutsForm placeholder={shortcuts.flatMap((x) => x.examples)[0] ?? 'group 1'} onSubmit={onSubmitTyped} />
               {resultEl}
             </div>
           )}
         </div>
 
-        <aside className="dc-side" role="complementary" aria-label="Queue, entities and domain panels" data-open={layoutRts ? String(Object.values(drawer).some(Boolean)) : undefined}>
-          {layoutRts &&
+        <aside className="dc-side" role="complementary" aria-label="Queue, entities and domain panels" data-open={layoutRealtime ? String(Object.values(drawer).some(Boolean)) : undefined}>
+          {layoutRealtime &&
             drawerItem('orders', (
               <div className="dc-panel dc-orders">
                 <h3 className="dc-title">Orders</h3>
@@ -1540,7 +1553,7 @@ export function DirectorSurface({ core, theme, viewState: given, storage, initia
                 <ShortcutsForm placeholder={shortcuts.flatMap((x) => x.examples)[0] ?? 'group 1'} onSubmit={onSubmitTyped} />
               </div>
             ))}
-          {layoutRts && drawerItem('details', inspectorEl)}
+          {layoutRealtime && drawerItem('details', inspectorEl)}
           {drawerItem('queue', (
           <QueuePanel
             core={core}
@@ -1569,7 +1582,7 @@ export function DirectorSurface({ core, theme, viewState: given, storage, initia
         </aside>
       </div>
 
-      <footer className="dc-hud" data-testid="hud" data-hud={rtsMode ? 'rts' : undefined} data-selected-count={vs.selection.length} style={hudStyle}>
+      <footer className="dc-hud" data-testid="hud" data-hud={realtimeMode ? 'realtime' : undefined} data-selected-count={vs.selection.length} style={hudStyle}>
         <div className="dc-panel dc-minimap" data-testid="minimap">
           <h3 className="dc-title">Minimap</h3>
           <canvas ref={minimapRef} width={mini.w} height={mini.h} role="img" aria-label="Minimap of the whole map" />
@@ -1580,13 +1593,15 @@ export function DirectorSurface({ core, theme, viewState: given, storage, initia
           data-testid="portrait"
           data-entity-id={first?.id ?? ''}
           // The band is a fixed height, so a long unit description scrolls here: a scrolling box has to be reachable by keyboard.
-          {...(layoutRts ? { tabIndex: 0, role: 'group', 'aria-label': 'Selection' } : {})}
+          {...(layoutRealtime ? { tabIndex: 0, role: 'group', 'aria-label': 'Selection' } : {})}
         >
-          {gridOn && entitySel.length > 1 ? (
+          {!layoutRealtime && <h3 className="dc-title">{entitySel.length > 1 ? `${entitySel.length} selected` : 'Selection'}</h3>}
+          {(gridOn || !realtimeMode) && entitySel.length > 1 ? (
             <SelectionGrid
               cells={entitySel.map((e) => ({ id: e.id, name: e.label ?? e.id, kind: archName(e.archetype), icon: core.registry.archetype(domain, e.archetype)?.art.portrait, flagged: flagged.includes(e.id) }))}
               max={gridCfg.max ?? SELECTION_GRID_MAX}
-              columns={gridCfg.columns ?? 6}
+              columns={gridCfg.columns ?? (realtimeMode ? 6 : 1)}
+              theme={realtimeMode ? undefined : theme}
               onPick={(id, shift) => select(shift ? vs.selection.filter((x) => x !== id) : [id])}
             />
           ) : first ? (
@@ -1605,9 +1620,10 @@ export function DirectorSurface({ core, theme, viewState: given, storage, initia
           )}
           {renderPanels('selection')}
         </div>
-        {!layoutRts && inspectorEl}
+        {!layoutRealtime && inspectorEl}
         <div className="dc-panel dc-card" data-testid="command-card" data-selected={vs.selection.length} aria-label="Commands">
           <h3 className="dc-title dc-card-title">Commands</h3>
+          {sharedSelectionReason && <p className="dc-card-guidance">{sharedSelectionReason}</p>}
           {failure && failure.origin !== 'viewport' && failure.near !== 'viewport' && failure.origin !== 'typed' && (
             <div className="dc-err dc-card-note" role="alert" data-testid="card-note">
               {failure.label}: {failure.reason}
@@ -1634,6 +1650,8 @@ export function DirectorSurface({ core, theme, viewState: given, storage, initia
             const fields = fieldsOf(cap);
             const targetless = !needsTarget(cap);
             const unusable = targetless && !a.ok && !form;
+            const label = needsTarget(cap) ? (cap.arming?.cardLabel ?? `${cap.label}…`) : form ? `${cap.label}…` : cap.label;
+            const sharesReason = !ex.ok && !!sharedSelectionReason;
             return (
               <span className="dc-card-cell" key={cap.id}>
                 <button
@@ -1642,6 +1660,7 @@ export function DirectorSurface({ core, theme, viewState: given, storage, initia
                   data-eligible={String(elig === true)}
                   data-armed={String(vs.armed?.capability === cap.id)}
                   data-reason={elig === true ? undefined : elig}
+                  aria-label={sharesReason ? `${label} Unavailable${cap.irreversible ? ' Cannot be undone' : ''}. ${sharedSelectionReason}` : undefined}
                   aria-expanded={form ? vs.formCap === cap.id : undefined}
                   // A card that opens a form is switched off while the selection cannot work with it; the reason is printed on the card and in the tooltip (X3).
                   disabled={unusable || (form && !ex.ok && !!ex.fromSelection)}
@@ -1660,8 +1679,9 @@ export function DirectorSurface({ core, theme, viewState: given, storage, initia
                   }
                   onClick={() => onCard(cap)}
                 >
-                  {needsTarget(cap) ? (cap.arming?.cardLabel ?? `${cap.label}…`) : form ? `${cap.label}…` : cap.label}
-                  <small>{elig === true ? (unusable ? 'needs options' : form ? 'set options first' : needsTarget(cap) ? 'then click the target' : 'ready') : elig}</small>
+                  {label}
+                  <small hidden={sharesReason}>{elig === true ? (unusable ? 'needs options' : form ? 'set options first' : needsTarget(cap) ? 'then click the target' : 'ready') : elig}</small>
+                  {sharesReason && <small>Unavailable</small>}
                   {cap.irreversible && <small className="dc-irrev" data-testid={`card-irreversible-${cap.id}`}>Cannot be undone</small>}
                 </button>
                 {fields.length > 0 && !custom && !form && (

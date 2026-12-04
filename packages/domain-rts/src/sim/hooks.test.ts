@@ -153,7 +153,8 @@ describe('power fields and shields (Halcyon, rts-scifi)', () => {
     const u = spawnUnit(s, rx, defFor(s, 0, 'melee'), 0, C, C);
     const enemy = spawnUnit(s, rx, defFor(s, 1, 'melee'), 1, C + 20000, C + 20000);
     run(s, 2);
-    expect(u.maxShield).toBe(Math.trunc((u.maxHp * 50) / 100));
+    const shieldPct = (rx.ruleset.hooks.find((h) => h.kind === 'power-shields') as { shieldPct: number }).shieldPct;
+    expect(u.maxShield).toBe(Math.trunc((u.maxHp * shieldPct) / 100));
     expect(u.shield).toBe(u.maxShield);
     expect(enemy.maxShield).toBe(0); // the Hollow Brood has no shields
     const hp0 = u.hp;
@@ -259,7 +260,9 @@ describe('rts-fantasy activates no hook', () => {
     revealAll(s, 0);
     const hall = ownedBy(s, 0, 'town-hall')[0] as Entity;
     run(s, 300);
-    expect(s.ext).toEqual({ vic: { armed: [0, 1] } });
+    // `seen` is the fog memory: the revealed enemy hall is on player 0's list. Nothing else (no larvae, creep, shield or lift state).
+    expect(Object.keys(s.ext).sort()).toEqual(['seen', 'vic']);
+    expect(s.ext.vic).toEqual({ armed: [0, 1] });
     for (const e of Object.values(s.entities)) {
       expect(e.maxShield).toBe(0);
       expect(e.data.lv).toBeUndefined();

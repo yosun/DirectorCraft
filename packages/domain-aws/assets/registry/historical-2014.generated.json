@@ -1,0 +1,1808 @@
+{
+ "source": {
+  "set": "AWS Simple Icons",
+  "version": "v2.4",
+  "lastUpdated": "2014-01-28",
+  "deck": "AWS_Simple_Icons_ppt.pptx",
+  "url": "http://media.amazonwebservices.com/architecturecenter/icons/AWS_Simple_Icons_ppt.pptx",
+  "retrievedFrom": "https://web.archive.org/web/20150810234212/http://media.amazonwebservices.com/architecturecenter/icons/AWS_Simple_Icons_ppt.pptx"
+ },
+ "slides": {
+  "1": "AWS Simple Icons",
+  "2": "Compute & Networking Amazon Elastic Compute Cloud",
+  "3": "Compute & Networking",
+  "4": "Compute & Networking",
+  "5": "Storage & Content Delivery Amazon Simple Storage Service",
+  "6": "Storage & Content Delivery Amazon Glacier",
+  "7": "Database Amazon",
+  "8": "Database Amazon Relational Database Service Cont.",
+  "9": "Enterprise Applications Amazon",
+  "10": "Administration & Security AWS Directory Service",
+  "11": "Administration & Security AWS Identity and",
+  "12": "Deployment & Management",
+  "13": "Deployment & Management",
+  "14": "Deployment & Management",
+  "15": "Application Services",
+  "16": "App Services Amazon Simple Queue",
+  "17": "Analytics Amazon Elastic MapReduce",
+  "18": "Mobile Services Amazon",
+  "19": "Non-Service Specific user",
+  "20": "On-Demand Workforce Amazon Mechanical Turk",
+  "21": "SDKs Java",
+  "22": "Groups Auto Scaling group",
+  "23": "Groups virtual private cloud",
+  "24": "Example 1 : 2-Tier Auto-scalable Web Application Architecture in 1 AZ"
+ },
+ "total": 194,
+ "unique": 172,
+ "entries": [
+  {
+   "slide": 1,
+   "image": "image2.png",
+   "caption": "Amazon EC2",
+   "order": 0,
+   "sha": "54ee6605173e",
+   "format": "png",
+   "category": "Introduction"
+  },
+  {
+   "slide": 1,
+   "image": "image3.emf",
+   "caption": "May",
+   "order": 1,
+   "sha": "f52bd1731048",
+   "format": "emf",
+   "category": "Introduction"
+  },
+  {
+   "slide": 1,
+   "image": "image4.emf",
+   "caption": "traditional server",
+   "order": 2,
+   "sha": "673a50b0e8e3",
+   "format": "emf",
+   "category": "Introduction"
+  },
+  {
+   "slide": 1,
+   "image": "image5.emf",
+   "caption": "Amazon EC2",
+   "order": 3,
+   "sha": "dac824431c13",
+   "format": "emf",
+   "category": "Introduction"
+  },
+  {
+   "slide": 1,
+   "image": "image6.emf",
+   "caption": "cluster",
+   "order": 4,
+   "sha": "e5c08b1398f5",
+   "format": "emf",
+   "category": "Introduction"
+  },
+  {
+   "slide": 2,
+   "image": "image7.png",
+   "caption": "AMI",
+   "order": 5,
+   "sha": "a54c45cac868",
+   "format": "png",
+   "category": "Compute & Networking"
+  },
+  {
+   "slide": 2,
+   "image": "image8.png",
+   "caption": "DB on instance",
+   "order": 6,
+   "sha": "ce54ab705e63",
+   "format": "png",
+   "category": "Compute & Networking"
+  },
+  {
+   "slide": 2,
+   "image": "image9.png",
+   "caption": "Elastic IP",
+   "order": 7,
+   "sha": "5e136ea6c23b",
+   "format": "png",
+   "category": "Compute & Networking"
+  },
+  {
+   "slide": 2,
+   "image": "image10.png",
+   "caption": "instance with CloudWatch",
+   "order": 8,
+   "sha": "5b799fe3fbc4",
+   "format": "png",
+   "category": "Compute & Networking"
+  },
+  {
+   "slide": 2,
+   "image": "image11.png",
+   "caption": "instance",
+   "order": 9,
+   "sha": "6626689b4e3c",
+   "format": "png",
+   "category": "Compute & Networking"
+  },
+  {
+   "slide": 2,
+   "image": "image12.png",
+   "caption": "instances",
+   "order": 10,
+   "sha": "01d37d861ddd",
+   "format": "png",
+   "category": "Compute & Networking"
+  },
+  {
+   "slide": 2,
+   "image": "image13.png",
+   "caption": "Amazon EC2",
+   "order": 11,
+   "sha": "497ebe1e1d98",
+   "format": "png",
+   "category": "Compute & Networking"
+  },
+  {
+   "slide": 2,
+   "image": "image14.png",
+   "caption": "optimized instance",
+   "order": 12,
+   "sha": "84c4be5f7949",
+   "format": "png",
+   "category": "Compute & Networking"
+  },
+  {
+   "slide": 2,
+   "image": "image15.png",
+   "caption": "Amazon Lambda",
+   "order": 13,
+   "sha": "a9f55927e17f",
+   "format": "png",
+   "category": "Compute & Networking"
+  },
+  {
+   "slide": 2,
+   "image": "image16.png",
+   "caption": "Amazon VPC",
+   "order": 14,
+   "sha": "044f9d689919",
+   "format": "png",
+   "category": "Compute & Networking"
+  },
+  {
+   "slide": 2,
+   "image": "image17.png",
+   "caption": "router",
+   "order": 15,
+   "sha": "1495b466395a",
+   "format": "png",
+   "category": "Compute & Networking"
+  },
+  {
+   "slide": 2,
+   "image": "image18.png",
+   "caption": "Internet gateway",
+   "order": 16,
+   "sha": "17635ba9d5be",
+   "format": "png",
+   "category": "Compute & Networking"
+  },
+  {
+   "slide": 2,
+   "image": "image19.png",
+   "caption": "customer gateway",
+   "order": 17,
+   "sha": "29134ae5a2d0",
+   "format": "png",
+   "category": "Compute & Networking"
+  },
+  {
+   "slide": 2,
+   "image": "image20.png",
+   "caption": "virtual private gateway",
+   "order": 18,
+   "sha": "26bebd4dd594",
+   "format": "png",
+   "category": "Compute & Networking"
+  },
+  {
+   "slide": 2,
+   "image": "image21.png",
+   "caption": "VPN connection",
+   "order": 19,
+   "sha": "325d2ff4944e",
+   "format": "png",
+   "category": "Compute & Networking"
+  },
+  {
+   "slide": 2,
+   "image": "image22.emf",
+   "caption": "VPC peering",
+   "order": 20,
+   "sha": "f815e6d1c58a",
+   "format": "emf",
+   "category": "Compute & Networking"
+  },
+  {
+   "slide": 3,
+   "image": "image23.png",
+   "caption": "AWS Direct Connect",
+   "order": 21,
+   "sha": "68c8d6688240",
+   "format": "png",
+   "category": "Compute & Networking"
+  },
+  {
+   "slide": 3,
+   "image": "image24.png",
+   "caption": "hosted zone",
+   "order": 22,
+   "sha": "44413ba856a8",
+   "format": "png",
+   "category": "Compute & Networking"
+  },
+  {
+   "slide": 3,
+   "image": "image25.png",
+   "caption": "Amazon Route 53",
+   "order": 23,
+   "sha": "4417e2e6b907",
+   "format": "png",
+   "category": "Compute & Networking"
+  },
+  {
+   "slide": 3,
+   "image": "image26.png",
+   "caption": "route table",
+   "order": 24,
+   "sha": "3c22cbd28f80",
+   "format": "png",
+   "category": "Compute & Networking"
+  },
+  {
+   "slide": 3,
+   "image": "image27.png",
+   "caption": "Elastic LoadBalancing",
+   "order": 25,
+   "sha": "1078f33d36e8",
+   "format": "png",
+   "category": "Compute & Networking"
+  },
+  {
+   "slide": 4,
+   "image": "image28.png",
+   "caption": "Auto Scaling",
+   "order": 26,
+   "sha": "d3a820e18c28",
+   "format": "png",
+   "category": "Compute & Networking"
+  },
+  {
+   "slide": 4,
+   "image": "image29.png",
+   "caption": "elastic network instance",
+   "order": 27,
+   "sha": "fd975ac63fce",
+   "format": "png",
+   "category": "Compute & Networking"
+  },
+  {
+   "slide": 5,
+   "image": "image30.png",
+   "caption": "AWS Import/Export",
+   "order": 28,
+   "sha": "99bb12ef9e87",
+   "format": "png",
+   "category": "Storage & Content Delivery"
+  },
+  {
+   "slide": 5,
+   "image": "image31.png",
+   "caption": "AWS Storage Gateway",
+   "order": 29,
+   "sha": "78ad331e5af5",
+   "format": "png",
+   "category": "Storage & Content Delivery"
+  },
+  {
+   "slide": 5,
+   "image": "image32.png",
+   "caption": "Amazon S3",
+   "order": 30,
+   "sha": "5d8527bbfa94",
+   "format": "png",
+   "category": "Storage & Content Delivery"
+  },
+  {
+   "slide": 5,
+   "image": "image33.png",
+   "caption": "bucket",
+   "order": 31,
+   "sha": "13af8a772126",
+   "format": "png",
+   "category": "Storage & Content Delivery"
+  },
+  {
+   "slide": 5,
+   "image": "image34.png",
+   "caption": "bucket with objects",
+   "order": 32,
+   "sha": "85b1512c224f",
+   "format": "png",
+   "category": "Storage & Content Delivery"
+  },
+  {
+   "slide": 5,
+   "image": "image35.png",
+   "caption": "object",
+   "order": 33,
+   "sha": "e842e85b4c8e",
+   "format": "png",
+   "category": "Storage & Content Delivery"
+  },
+  {
+   "slide": 5,
+   "image": "image36.png",
+   "caption": "volume",
+   "order": 34,
+   "sha": "aecec7a6c95c",
+   "format": "png",
+   "category": "Storage & Content Delivery"
+  },
+  {
+   "slide": 5,
+   "image": "image37.png",
+   "caption": "snapshot",
+   "order": 35,
+   "sha": "69d9612c9bfa",
+   "format": "png",
+   "category": "Storage & Content Delivery"
+  },
+  {
+   "slide": 5,
+   "image": "image38.png",
+   "caption": "Amazon EBS",
+   "order": 36,
+   "sha": "c1bad0fa7ad6",
+   "format": "png",
+   "category": "Storage & Content Delivery"
+  },
+  {
+   "slide": 5,
+   "image": "image39.emf",
+   "caption": "non-cached volume",
+   "order": 37,
+   "sha": "00b5dcf9e5b3",
+   "format": "emf",
+   "category": "Storage & Content Delivery"
+  },
+  {
+   "slide": 5,
+   "image": "image40.emf",
+   "caption": "cached volume",
+   "order": 38,
+   "sha": "8c01e22ec27b",
+   "format": "emf",
+   "category": "Storage & Content Delivery"
+  },
+  {
+   "slide": 5,
+   "image": "image41.emf",
+   "caption": "virtual tape library",
+   "order": 39,
+   "sha": "b35af4339a39",
+   "format": "emf",
+   "category": "Storage & Content Delivery"
+  },
+  {
+   "slide": 6,
+   "image": "image42.png",
+   "caption": "Amazon Glacier",
+   "order": 40,
+   "sha": "87eece6a2a6f",
+   "format": "png",
+   "category": "Storage & Content Delivery"
+  },
+  {
+   "slide": 6,
+   "image": "image43.png",
+   "caption": "CloudFront",
+   "order": 41,
+   "sha": "f91babf958b2",
+   "format": "png",
+   "category": "Storage & Content Delivery"
+  },
+  {
+   "slide": 6,
+   "image": "image44.png",
+   "caption": "download distribution",
+   "order": 42,
+   "sha": "68075a25bfd5",
+   "format": "png",
+   "category": "Storage & Content Delivery"
+  },
+  {
+   "slide": 6,
+   "image": "image45.png",
+   "caption": "edge location",
+   "order": 43,
+   "sha": "94ef73cd082f",
+   "format": "png",
+   "category": "Storage & Content Delivery"
+  },
+  {
+   "slide": 6,
+   "image": "image46.png",
+   "caption": "streaming distribution",
+   "order": 44,
+   "sha": "b56a271e3a00",
+   "format": "png",
+   "category": "Storage & Content Delivery"
+  },
+  {
+   "slide": 6,
+   "image": "image47.png",
+   "caption": "archive",
+   "order": 45,
+   "sha": "4bf7db5f49df",
+   "format": "png",
+   "category": "Storage & Content Delivery"
+  },
+  {
+   "slide": 6,
+   "image": "image48.png",
+   "caption": "vault",
+   "order": 46,
+   "sha": "ea36c23e62f8",
+   "format": "png",
+   "category": "Storage & Content Delivery"
+  },
+  {
+   "slide": 7,
+   "image": "image49.png",
+   "caption": "DynamoDB",
+   "order": 47,
+   "sha": "4fc6149af2be",
+   "format": "png",
+   "category": "Database"
+  },
+  {
+   "slide": 7,
+   "image": "image50.png",
+   "caption": "attribute",
+   "order": 48,
+   "sha": "2564eb0331c5",
+   "format": "png",
+   "category": "Database"
+  },
+  {
+   "slide": 7,
+   "image": "image51.png",
+   "caption": "attributes",
+   "order": 49,
+   "sha": "4a7aed3639bb",
+   "format": "png",
+   "category": "Database"
+  },
+  {
+   "slide": 7,
+   "image": "image52.png",
+   "caption": "item",
+   "order": 50,
+   "sha": "2355ba9a0f8a",
+   "format": "png",
+   "category": "Database"
+  },
+  {
+   "slide": 7,
+   "image": "image53.png",
+   "caption": "items",
+   "order": 51,
+   "sha": "1b7eb057b81b",
+   "format": "png",
+   "category": "Database"
+  },
+  {
+   "slide": 7,
+   "image": "image54.png",
+   "caption": "table",
+   "order": 52,
+   "sha": "7d41e45acea1",
+   "format": "png",
+   "category": "Database"
+  },
+  {
+   "slide": 7,
+   "image": "image55.png",
+   "caption": "RDS DB instance read replica",
+   "order": 53,
+   "sha": "d8ee4cfc44a7",
+   "format": "png",
+   "category": "Database"
+  },
+  {
+   "slide": 7,
+   "image": "image56.png",
+   "caption": "RDS DB instance standby (Multi-AZ)",
+   "order": 54,
+   "sha": "5441cd77ce5b",
+   "format": "png",
+   "category": "Database"
+  },
+  {
+   "slide": 7,
+   "image": "image57.png",
+   "caption": "RDS DB instance",
+   "order": 55,
+   "sha": "a46faa766fa4",
+   "format": "png",
+   "category": "Database"
+  },
+  {
+   "slide": 7,
+   "image": "image58.png",
+   "caption": "Amazon RDS",
+   "order": 56,
+   "sha": "bb2c51f03295",
+   "format": "png",
+   "category": "Database"
+  },
+  {
+   "slide": 7,
+   "image": "image59.emf",
+   "caption": "MySQL DB instance",
+   "order": 57,
+   "sha": "561a32271f09",
+   "format": "emf",
+   "category": "Database"
+  },
+  {
+   "slide": 7,
+   "image": "image60.emf",
+   "caption": "Oracle DB instance",
+   "order": 58,
+   "sha": "8a47673ee624",
+   "format": "emf",
+   "category": "Database"
+  },
+  {
+   "slide": 7,
+   "image": "image61.emf",
+   "caption": "MS SQL instance",
+   "order": 59,
+   "sha": "059982c99e28",
+   "format": "emf",
+   "category": "Database"
+  },
+  {
+   "slide": 7,
+   "image": "image62.emf",
+   "caption": "global secondary index",
+   "order": 60,
+   "sha": "50acc2c32c32",
+   "format": "emf",
+   "category": "Database"
+  },
+  {
+   "slide": 8,
+   "image": "image63.png",
+   "caption": "domain",
+   "order": 61,
+   "sha": "cf6ec39dbd1b",
+   "format": "png",
+   "category": "Database"
+  },
+  {
+   "slide": 8,
+   "image": "image64.png",
+   "caption": "Amazon SimpleDB",
+   "order": 62,
+   "sha": "fdc24bbdf89c",
+   "format": "png",
+   "category": "Database"
+  },
+  {
+   "slide": 8,
+   "image": "image65.png",
+   "caption": "Amazon Redshift",
+   "order": 63,
+   "sha": "68e56e880c6b",
+   "format": "png",
+   "category": "Database"
+  },
+  {
+   "slide": 8,
+   "image": "image66.png",
+   "caption": "ElastiCache",
+   "order": 64,
+   "sha": "b66a607f1262",
+   "format": "png",
+   "category": "Database"
+  },
+  {
+   "slide": 8,
+   "image": "image67.emf",
+   "caption": "solid state disks",
+   "order": 65,
+   "sha": "0dc82d6fe389",
+   "format": "emf",
+   "category": "Database"
+  },
+  {
+   "slide": 8,
+   "image": "image68.emf",
+   "caption": "SQL master",
+   "order": 66,
+   "sha": "f3a734d40c3a",
+   "format": "emf",
+   "category": "Database"
+  },
+  {
+   "slide": 8,
+   "image": "image69.emf",
+   "caption": "PIOP",
+   "order": 67,
+   "sha": "c1cbd584818e",
+   "format": "emf",
+   "category": "Database"
+  },
+  {
+   "slide": 8,
+   "image": "image70.emf",
+   "caption": "SQL slave",
+   "order": 68,
+   "sha": "925772cf30e9",
+   "format": "emf",
+   "category": "Database"
+  },
+  {
+   "slide": 8,
+   "image": "image71.emf",
+   "caption": "Redis",
+   "order": 69,
+   "sha": "1430da5f5d6d",
+   "format": "emf",
+   "category": "Database"
+  },
+  {
+   "slide": 8,
+   "image": "image72.emf",
+   "caption": "Memcached",
+   "order": 70,
+   "sha": "5cff8255be81",
+   "format": "emf",
+   "category": "Database"
+  },
+  {
+   "slide": 8,
+   "image": "image73.emf",
+   "caption": "cache node",
+   "order": 71,
+   "sha": "562e5068d5b9",
+   "format": "emf",
+   "category": "Database"
+  },
+  {
+   "slide": 8,
+   "image": "image74.emf",
+   "caption": "PostgreSQL instance",
+   "order": 72,
+   "sha": "ceb26499e0ba",
+   "format": "emf",
+   "category": "Database"
+  },
+  {
+   "slide": 8,
+   "image": "image75.emf",
+   "caption": "DW1 Dense Compute",
+   "order": 73,
+   "sha": "2aca98c16199",
+   "format": "emf",
+   "category": "Database"
+  },
+  {
+   "slide": 8,
+   "image": "image76.emf",
+   "caption": "DW2 Dense Compute",
+   "order": 74,
+   "sha": "c2344c6b3de7",
+   "format": "emf",
+   "category": "Database"
+  },
+  {
+   "slide": 9,
+   "image": "image77.emf",
+   "caption": "Amazon WorkSpaces",
+   "order": 75,
+   "sha": "90c6896f55d1",
+   "format": "emf",
+   "category": "Enterprise Applications"
+  },
+  {
+   "slide": 9,
+   "image": "image78.png",
+   "caption": "Amazon WorkDocs",
+   "order": 76,
+   "sha": "70393cd43a46",
+   "format": "png",
+   "category": "Enterprise Applications"
+  },
+  {
+   "slide": 10,
+   "image": "image79.png",
+   "caption": "AWS Directory Service",
+   "order": 77,
+   "sha": "df1ecfffc61c",
+   "format": "png",
+   "category": "Administration & Security"
+  },
+  {
+   "slide": 10,
+   "image": "image80.png",
+   "caption": "AWS Trusted Advisor",
+   "order": 78,
+   "sha": "ce724773a7ae",
+   "format": "png",
+   "category": "Administration & Security"
+  },
+  {
+   "slide": 10,
+   "image": "image81.png",
+   "caption": "AWS Config",
+   "order": 79,
+   "sha": "4f4e4016ce0a",
+   "format": "png",
+   "category": "Administration & Security"
+  },
+  {
+   "slide": 10,
+   "image": "image82.png",
+   "caption": "CloudWatch",
+   "order": 80,
+   "sha": "abb177d2bc55",
+   "format": "png",
+   "category": "Administration & Security"
+  },
+  {
+   "slide": 10,
+   "image": "image83.png",
+   "caption": "alarm",
+   "order": 81,
+   "sha": "cb3ef5adbfe1",
+   "format": "png",
+   "category": "Administration & Security"
+  },
+  {
+   "slide": 10,
+   "image": "image84.emf",
+   "caption": "AWS CloudTrail",
+   "order": 82,
+   "sha": "626962173325",
+   "format": "emf",
+   "category": "Administration & Security"
+  },
+  {
+   "slide": 11,
+   "image": "image85.png",
+   "caption": "IAM",
+   "order": 83,
+   "sha": "70bfb6759681",
+   "format": "png",
+   "category": "Administration & Security"
+  },
+  {
+   "slide": 11,
+   "image": "image86.png",
+   "caption": "IAM add-on",
+   "order": 84,
+   "sha": "05d6dcb4dbdc",
+   "format": "png",
+   "category": "Administration & Security"
+  },
+  {
+   "slide": 11,
+   "image": "image87.png",
+   "caption": "AWS Security Token Service",
+   "order": 85,
+   "sha": "2ae772da2820",
+   "format": "png",
+   "category": "Administration & Security"
+  },
+  {
+   "slide": 11,
+   "image": "image88.png",
+   "caption": "data encryption key",
+   "order": 86,
+   "sha": "917c6809775e",
+   "format": "png",
+   "category": "Administration & Security"
+  },
+  {
+   "slide": 11,
+   "image": "image89.png",
+   "caption": "encrypted data",
+   "order": 87,
+   "sha": "e7b214db87c9",
+   "format": "png",
+   "category": "Administration & Security"
+  },
+  {
+   "slide": 11,
+   "image": "image90.png",
+   "caption": "permissions",
+   "order": 88,
+   "sha": "f7af3ca16b8e",
+   "format": "png",
+   "category": "Administration & Security"
+  },
+  {
+   "slide": 11,
+   "image": "image91.png",
+   "caption": "temporary security credential",
+   "order": 89,
+   "sha": "130107ed3094",
+   "format": "png",
+   "category": "Administration & Security"
+  },
+  {
+   "slide": 11,
+   "image": "image92.png",
+   "caption": "MFA token",
+   "order": 90,
+   "sha": "fda100269a53",
+   "format": "png",
+   "category": "Administration & Security"
+  },
+  {
+   "slide": 11,
+   "image": "image93.png",
+   "caption": "long-term security credential",
+   "order": 91,
+   "sha": "a36b01850f38",
+   "format": "png",
+   "category": "Administration & Security"
+  },
+  {
+   "slide": 11,
+   "image": "image94.emf",
+   "caption": "role",
+   "order": 92,
+   "sha": "9b6e8cdb6d4b",
+   "format": "emf",
+   "category": "Administration & Security"
+  },
+  {
+   "slide": 12,
+   "image": "image95.png",
+   "caption": "Elastic Beanstalk",
+   "order": 93,
+   "sha": "dcf3b6c38f17",
+   "format": "png",
+   "category": "Deployment & Management"
+  },
+  {
+   "slide": 12,
+   "image": "image96.png",
+   "caption": "application",
+   "order": 94,
+   "sha": "efb8ba29e36d",
+   "format": "png",
+   "category": "Deployment & Management"
+  },
+  {
+   "slide": 12,
+   "image": "image97.png",
+   "caption": "AWS CloudFormation",
+   "order": 95,
+   "sha": "6a9ff2185525",
+   "format": "png",
+   "category": "Deployment & Management"
+  },
+  {
+   "slide": 12,
+   "image": "image98.png",
+   "caption": "template",
+   "order": 96,
+   "sha": "99ca97e223eb",
+   "format": "png",
+   "category": "Deployment & Management"
+  },
+  {
+   "slide": 12,
+   "image": "image99.png",
+   "caption": "stack",
+   "order": 97,
+   "sha": "cfa823fe87ae",
+   "format": "png",
+   "category": "Deployment & Management"
+  },
+  {
+   "slide": 12,
+   "image": "image100.png",
+   "caption": "deployment",
+   "order": 98,
+   "sha": "b94b785ca8b7",
+   "format": "png",
+   "category": "Deployment & Management"
+  },
+  {
+   "slide": 12,
+   "image": "image101.png",
+   "caption": "AWS CodeDeploy",
+   "order": 99,
+   "sha": "fd27a7080da2",
+   "format": "png",
+   "category": "Deployment & Management"
+  },
+  {
+   "slide": 13,
+   "image": "image102.png",
+   "caption": "AWS OpsWorks",
+   "order": 100,
+   "sha": "cff3b9be5fc1",
+   "format": "png",
+   "category": "Deployment & Management"
+  },
+  {
+   "slide": 13,
+   "image": "image103.emf",
+   "caption": "apps",
+   "order": 101,
+   "sha": "5d2f7f740d7d",
+   "format": "emf",
+   "category": "Deployment & Management"
+  },
+  {
+   "slide": 13,
+   "image": "image104.emf",
+   "caption": "resources",
+   "order": 102,
+   "sha": "317f9eb25d7f",
+   "format": "emf",
+   "category": "Deployment & Management"
+  },
+  {
+   "slide": 13,
+   "image": "image105.emf",
+   "caption": "stack",
+   "order": 103,
+   "sha": "ebffd5203afa",
+   "format": "emf",
+   "category": "Deployment & Management"
+  },
+  {
+   "slide": 13,
+   "image": "image106.emf",
+   "caption": "permissions",
+   "order": 104,
+   "sha": "fd5e5dd8f08b",
+   "format": "emf",
+   "category": "Deployment & Management"
+  },
+  {
+   "slide": 13,
+   "image": "image107.emf",
+   "caption": "monitoring",
+   "order": 105,
+   "sha": "68fa3cd81fe0",
+   "format": "emf",
+   "category": "Deployment & Management"
+  },
+  {
+   "slide": 13,
+   "image": "image108.emf",
+   "caption": "instances",
+   "order": 106,
+   "sha": "5d380da1091c",
+   "format": "emf",
+   "category": "Deployment & Management"
+  },
+  {
+   "slide": 13,
+   "image": "image109.emf",
+   "caption": "deployments",
+   "order": 107,
+   "sha": "eccf1a968da8",
+   "format": "emf",
+   "category": "Deployment & Management"
+  },
+  {
+   "slide": 13,
+   "image": "image110.emf",
+   "caption": "layers",
+   "order": 108,
+   "sha": "772d1afa363f",
+   "format": "emf",
+   "category": "Deployment & Management"
+  },
+  {
+   "slide": 14,
+   "image": "image85.png",
+   "caption": "IAM",
+   "order": 109,
+   "sha": "70bfb6759681",
+   "format": "png",
+   "category": "Deployment & Management",
+   "duplicateOf": "image85.png"
+  },
+  {
+   "slide": 14,
+   "image": "image86.png",
+   "caption": "IAM add-on",
+   "order": 110,
+   "sha": "05d6dcb4dbdc",
+   "format": "png",
+   "category": "Deployment & Management",
+   "duplicateOf": "image86.png"
+  },
+  {
+   "slide": 14,
+   "image": "image87.png",
+   "caption": "AWS Security Token Service",
+   "order": 111,
+   "sha": "2ae772da2820",
+   "format": "png",
+   "category": "Deployment & Management",
+   "duplicateOf": "image87.png"
+  },
+  {
+   "slide": 14,
+   "image": "image88.png",
+   "caption": "data encryption key",
+   "order": 112,
+   "sha": "917c6809775e",
+   "format": "png",
+   "category": "Deployment & Management",
+   "duplicateOf": "image88.png"
+  },
+  {
+   "slide": 14,
+   "image": "image89.png",
+   "caption": "encrypted data",
+   "order": 113,
+   "sha": "e7b214db87c9",
+   "format": "png",
+   "category": "Deployment & Management",
+   "duplicateOf": "image89.png"
+  },
+  {
+   "slide": 14,
+   "image": "image90.png",
+   "caption": "permissions",
+   "order": 114,
+   "sha": "f7af3ca16b8e",
+   "format": "png",
+   "category": "Deployment & Management",
+   "duplicateOf": "image90.png"
+  },
+  {
+   "slide": 14,
+   "image": "image91.png",
+   "caption": "temporary security credential",
+   "order": 115,
+   "sha": "130107ed3094",
+   "format": "png",
+   "category": "Deployment & Management",
+   "duplicateOf": "image91.png"
+  },
+  {
+   "slide": 14,
+   "image": "image92.png",
+   "caption": "MFA token",
+   "order": 116,
+   "sha": "fda100269a53",
+   "format": "png",
+   "category": "Deployment & Management",
+   "duplicateOf": "image92.png"
+  },
+  {
+   "slide": 14,
+   "image": "image93.png",
+   "caption": "long-term security credential",
+   "order": 117,
+   "sha": "a36b01850f38",
+   "format": "png",
+   "category": "Deployment & Management",
+   "duplicateOf": "image93.png"
+  },
+  {
+   "slide": 14,
+   "image": "image94.emf",
+   "caption": "role",
+   "order": 118,
+   "sha": "9b6e8cdb6d4b",
+   "format": "emf",
+   "category": "Deployment & Management",
+   "duplicateOf": "image94.emf"
+  },
+  {
+   "slide": 15,
+   "image": "image111.png",
+   "caption": "Amazon CloudSearch",
+   "order": 119,
+   "sha": "56a26a6ff1ce",
+   "format": "png",
+   "category": "Application Services"
+  },
+  {
+   "slide": 15,
+   "image": "image112.png",
+   "caption": "email",
+   "order": 120,
+   "sha": "c1e4701b88f7",
+   "format": "png",
+   "category": "Application Services"
+  },
+  {
+   "slide": 15,
+   "image": "image113.png",
+   "caption": "Amazon SES",
+   "order": 121,
+   "sha": "30544dd773f5",
+   "format": "png",
+   "category": "Application Services"
+  },
+  {
+   "slide": 15,
+   "image": "image114.png",
+   "caption": "SDF metadata",
+   "order": 122,
+   "sha": "169d8d333c3a",
+   "format": "png",
+   "category": "Application Services"
+  },
+  {
+   "slide": 15,
+   "image": "image115.png",
+   "caption": "Amazon AppStream",
+   "order": 123,
+   "sha": "8962a46963ee",
+   "format": "png",
+   "category": "Application Services"
+  },
+  {
+   "slide": 16,
+   "image": "image116.png",
+   "caption": "Amazon SQS",
+   "order": 124,
+   "sha": "2642ea20fd0e",
+   "format": "png",
+   "category": "Application Services"
+  },
+  {
+   "slide": 16,
+   "image": "image117.png",
+   "caption": "Elastic Transcoder",
+   "order": 125,
+   "sha": "571cf8cfae0b",
+   "format": "png",
+   "category": "Application Services"
+  },
+  {
+   "slide": 16,
+   "image": "image118.png",
+   "caption": "queue",
+   "order": 126,
+   "sha": "c980e0193593",
+   "format": "png",
+   "category": "Application Services"
+  },
+  {
+   "slide": 16,
+   "image": "image119.png",
+   "caption": "message",
+   "order": 127,
+   "sha": "06850f4abbc9",
+   "format": "png",
+   "category": "Application Services"
+  },
+  {
+   "slide": 16,
+   "image": "image120.png",
+   "caption": "Amazon SWF",
+   "order": 128,
+   "sha": "eefb517970d9",
+   "format": "png",
+   "category": "Application Services"
+  },
+  {
+   "slide": 16,
+   "image": "image121.png",
+   "caption": "decider",
+   "order": 129,
+   "sha": "6220d9c6b480",
+   "format": "png",
+   "category": "Application Services"
+  },
+  {
+   "slide": 16,
+   "image": "image122.png",
+   "caption": "worker",
+   "order": 130,
+   "sha": "20d329bbd67b",
+   "format": "png",
+   "category": "Application Services"
+  },
+  {
+   "slide": 17,
+   "image": "image123.png",
+   "caption": "Amazon EMR",
+   "order": 131,
+   "sha": "326bb4cde2ca",
+   "format": "png",
+   "category": "Analytics"
+  },
+  {
+   "slide": 17,
+   "image": "image124.png",
+   "caption": "cluster",
+   "order": 132,
+   "sha": "9ce2852cd9b8",
+   "format": "png",
+   "category": "Analytics"
+  },
+  {
+   "slide": 17,
+   "image": "image125.png",
+   "caption": "MapR M3 engine",
+   "order": 133,
+   "sha": "465b4c18a1a6",
+   "format": "png",
+   "category": "Analytics"
+  },
+  {
+   "slide": 17,
+   "image": "image126.png",
+   "caption": "MapR M5 engine",
+   "order": 134,
+   "sha": "864bc7a5daeb",
+   "format": "png",
+   "category": "Analytics"
+  },
+  {
+   "slide": 17,
+   "image": "image127.png",
+   "caption": "MapR M7 engine",
+   "order": 135,
+   "sha": "dd4067a30ad9",
+   "format": "png",
+   "category": "Analytics"
+  },
+  {
+   "slide": 17,
+   "image": "image128.png",
+   "caption": "engine",
+   "order": 136,
+   "sha": "beb8afe9e014",
+   "format": "png",
+   "category": "Analytics"
+  },
+  {
+   "slide": 17,
+   "image": "image129.png",
+   "caption": "Kinesis-enabled app",
+   "order": 137,
+   "sha": "38efb40329de",
+   "format": "png",
+   "category": "Analytics"
+  },
+  {
+   "slide": 17,
+   "image": "image130.emf",
+   "caption": "Amazon Kinesis",
+   "order": 138,
+   "sha": "c409f24b6f97",
+   "format": "emf",
+   "category": "Analytics"
+  },
+  {
+   "slide": 17,
+   "image": "image131.png",
+   "caption": "AWS Data Pipeline",
+   "order": 139,
+   "sha": "279ec6a6e616",
+   "format": "png",
+   "category": "Analytics"
+  },
+  {
+   "slide": 18,
+   "image": "image132.png",
+   "caption": "Amazon Cognito",
+   "order": 140,
+   "sha": "ce0ba0d4d118",
+   "format": "png",
+   "category": "Mobile Services"
+  },
+  {
+   "slide": 18,
+   "image": "image133.png",
+   "caption": "Amazon MobileAnalytics",
+   "order": 141,
+   "sha": "d4d01cd5f322",
+   "format": "png",
+   "category": "Mobile Services"
+  },
+  {
+   "slide": 18,
+   "image": "image134.png",
+   "caption": "Amazon SNS",
+   "order": 142,
+   "sha": "8a06197a944e",
+   "format": "png",
+   "category": "Mobile Services"
+  },
+  {
+   "slide": 18,
+   "image": "image135.png",
+   "caption": "email notification",
+   "order": 143,
+   "sha": "01f55e453f83",
+   "format": "png",
+   "category": "Mobile Services"
+  },
+  {
+   "slide": 18,
+   "image": "image136.png",
+   "caption": "HTTP notification",
+   "order": 144,
+   "sha": "e30f2a694231",
+   "format": "png",
+   "category": "Mobile Services"
+  },
+  {
+   "slide": 18,
+   "image": "image137.png",
+   "caption": "topic",
+   "order": 145,
+   "sha": "3a6b4d20865a",
+   "format": "png",
+   "category": "Mobile Services"
+  },
+  {
+   "slide": 19,
+   "image": "image138.png",
+   "caption": "client",
+   "order": 146,
+   "sha": "0d0e377cfc9a",
+   "format": "png",
+   "category": "Non-Service Specific"
+  },
+  {
+   "slide": 19,
+   "image": "image139.png",
+   "caption": "Internet",
+   "order": 147,
+   "sha": "3e6ee4933d82",
+   "format": "png",
+   "category": "Non-Service Specific"
+  },
+  {
+   "slide": 19,
+   "image": "image140.png",
+   "caption": "mobile client",
+   "order": 148,
+   "sha": "54df2ec02bc9",
+   "format": "png",
+   "category": "Non-Service Specific"
+  },
+  {
+   "slide": 19,
+   "image": "image141.png",
+   "caption": "multimedia",
+   "order": 149,
+   "sha": "c4802b94adf6",
+   "format": "png",
+   "category": "Non-Service Specific"
+  },
+  {
+   "slide": 19,
+   "image": "image142.png",
+   "caption": "user",
+   "order": 150,
+   "sha": "64a0fafd2c33",
+   "format": "png",
+   "category": "Non-Service Specific"
+  },
+  {
+   "slide": 19,
+   "image": "image143.png",
+   "caption": "users",
+   "order": 151,
+   "sha": "1c4037c94245",
+   "format": "png",
+   "category": "Non-Service Specific"
+  },
+  {
+   "slide": 19,
+   "image": "image144.png",
+   "caption": "corporate data center",
+   "order": 152,
+   "sha": "46af99bd5c02",
+   "format": "png",
+   "category": "Non-Service Specific"
+  },
+  {
+   "slide": 19,
+   "image": "image145.png",
+   "caption": "disk",
+   "order": 153,
+   "sha": "5a5727bbc4fb",
+   "format": "png",
+   "category": "Non-Service Specific"
+  },
+  {
+   "slide": 19,
+   "image": "image146.png",
+   "caption": "generic database",
+   "order": 154,
+   "sha": "c39469c24549",
+   "format": "png",
+   "category": "Non-Service Specific"
+  },
+  {
+   "slide": 19,
+   "image": "image147.png",
+   "caption": "tape storage",
+   "order": 155,
+   "sha": "aaf162b0bb5c",
+   "format": "png",
+   "category": "Non-Service Specific"
+  },
+  {
+   "slide": 19,
+   "image": "image148.png",
+   "caption": "traditional server",
+   "order": 156,
+   "sha": "6aa9e8e584fb",
+   "format": "png",
+   "category": "Non-Service Specific"
+  },
+  {
+   "slide": 19,
+   "image": "image149.png",
+   "caption": "AWS cloud",
+   "order": 157,
+   "sha": "6fa0b2a4d6a9",
+   "format": "png",
+   "category": "Non-Service Specific"
+  },
+  {
+   "slide": 19,
+   "image": "image150.png",
+   "caption": "AWS Management Console",
+   "order": 158,
+   "sha": "f80b46296c51",
+   "format": "png",
+   "category": "Non-Service Specific"
+  },
+  {
+   "slide": 19,
+   "image": "image151.png",
+   "caption": "virtual private cloud",
+   "order": 159,
+   "sha": "dc513aa27215",
+   "format": "png",
+   "category": "Non-Service Specific"
+  },
+  {
+   "slide": 19,
+   "image": "image152.png",
+   "caption": "forums",
+   "order": 160,
+   "sha": "590f48e60afa",
+   "format": "png",
+   "category": "Non-Service Specific"
+  },
+  {
+   "slide": 20,
+   "image": "image153.png",
+   "caption": "Amazon Mechanical Turk",
+   "order": 161,
+   "sha": "50d4e849ac3a",
+   "format": "png",
+   "category": "On-Demand Workforce"
+  },
+  {
+   "slide": 20,
+   "image": "image154.png",
+   "caption": "Requester",
+   "order": 162,
+   "sha": "d0f9036f5ca8",
+   "format": "png",
+   "category": "On-Demand Workforce"
+  },
+  {
+   "slide": 20,
+   "image": "image155.png",
+   "caption": "Human Intelligence Tasks (HIT)",
+   "order": 163,
+   "sha": "39589408d7d3",
+   "format": "png",
+   "category": "On-Demand Workforce"
+  },
+  {
+   "slide": 20,
+   "image": "image156.png",
+   "caption": "assignment/task",
+   "order": 164,
+   "sha": "0f1577470958",
+   "format": "png",
+   "category": "On-Demand Workforce"
+  },
+  {
+   "slide": 20,
+   "image": "image157.png",
+   "caption": "workers",
+   "order": 165,
+   "sha": "856795412e9c",
+   "format": "png",
+   "category": "On-Demand Workforce"
+  },
+  {
+   "slide": 21,
+   "image": "image158.png",
+   "caption": "Android",
+   "order": 166,
+   "sha": "4c2df87d2c4c",
+   "format": "png",
+   "category": "SDKs"
+  },
+  {
+   "slide": 21,
+   "image": "image159.png",
+   "caption": "AWS CLI",
+   "order": 167,
+   "sha": "a6af809ab304",
+   "format": "png",
+   "category": "SDKs"
+  },
+  {
+   "slide": 21,
+   "image": "image160.png",
+   "caption": "iOS",
+   "order": 168,
+   "sha": "fcc4ad14f906",
+   "format": "png",
+   "category": "SDKs"
+  },
+  {
+   "slide": 21,
+   "image": "image161.png",
+   "caption": "Java",
+   "order": 169,
+   "sha": "eecd8358531d",
+   "format": "png",
+   "category": "SDKs"
+  },
+  {
+   "slide": 21,
+   "image": "image162.png",
+   "caption": ".NET",
+   "order": 170,
+   "sha": "0ec34ac0d525",
+   "format": "png",
+   "category": "SDKs"
+  },
+  {
+   "slide": 21,
+   "image": "image163.png",
+   "caption": "Node.js",
+   "order": 171,
+   "sha": "ef2ee8e4eece",
+   "format": "png",
+   "category": "SDKs"
+  },
+  {
+   "slide": 21,
+   "image": "image164.png",
+   "caption": "PHP",
+   "order": 172,
+   "sha": "5878a5b941ed",
+   "format": "png",
+   "category": "SDKs"
+  },
+  {
+   "slide": 21,
+   "image": "image165.png",
+   "caption": "Python (boto)",
+   "order": 173,
+   "sha": "b12702f0ae8a",
+   "format": "png",
+   "category": "SDKs"
+  },
+  {
+   "slide": 21,
+   "image": "image166.png",
+   "caption": "Ruby",
+   "order": 174,
+   "sha": "697ffc5be103",
+   "format": "png",
+   "category": "SDKs"
+  },
+  {
+   "slide": 21,
+   "image": "image167.png",
+   "caption": "AWS Toolkit for Eclipse",
+   "order": 175,
+   "sha": "a3c37340b382",
+   "format": "png",
+   "category": "SDKs"
+  },
+  {
+   "slide": 21,
+   "image": "image168.png",
+   "caption": "AWS Toolkit for Visual Studio",
+   "order": 176,
+   "sha": "1b51ead3c639",
+   "format": "png",
+   "category": "SDKs"
+  },
+  {
+   "slide": 21,
+   "image": "image169.png",
+   "caption": "AWS Tools for Windows PowerShell",
+   "order": 177,
+   "sha": "e49e1b46d66e",
+   "format": "png",
+   "category": "SDKs"
+  },
+  {
+   "slide": 21,
+   "image": "image170.png",
+   "caption": "JavaScript",
+   "order": 178,
+   "sha": "e044720e4037",
+   "format": "png",
+   "category": "SDKs"
+  },
+  {
+   "slide": 22,
+   "image": "image171.emf",
+   "caption": "VPC subnet",
+   "order": 179,
+   "sha": "f64d73acaa5d",
+   "format": "emf",
+   "category": "Groups"
+  },
+  {
+   "slide": 22,
+   "image": "image95.png",
+   "caption": "Elastic Beanstalk container",
+   "order": 180,
+   "sha": "dcf3b6c38f17",
+   "format": "png",
+   "category": "Groups",
+   "duplicateOf": "image95.png"
+  },
+  {
+   "slide": 22,
+   "image": "image11.png",
+   "caption": "EC2 instance contents",
+   "order": 181,
+   "sha": "6626689b4e3c",
+   "format": "png",
+   "category": "Groups",
+   "duplicateOf": "image11.png"
+  },
+  {
+   "slide": 23,
+   "image": "image151.png",
+   "caption": "virtual private cloud",
+   "order": 182,
+   "sha": "dc513aa27215",
+   "format": "png",
+   "category": "Groups",
+   "duplicateOf": "image151.png"
+  },
+  {
+   "slide": 23,
+   "image": "image149.png",
+   "caption": "AWS cloud",
+   "order": 183,
+   "sha": "6fa0b2a4d6a9",
+   "format": "png",
+   "category": "Groups",
+   "duplicateOf": "image149.png"
+  },
+  {
+   "slide": 23,
+   "image": "image144.png",
+   "caption": "AWS cloud",
+   "order": 184,
+   "sha": "46af99bd5c02",
+   "format": "png",
+   "category": "Groups",
+   "duplicateOf": "image144.png"
+  },
+  {
+   "slide": 24,
+   "image": "image172.emf",
+   "caption": "AWS Simple Icons: Example 1",
+   "order": 185,
+   "sha": "a18d9b8f97bb",
+   "format": "emf",
+   "category": "Example architecture"
+  },
+  {
+   "slide": 24,
+   "image": "image173.emf",
+   "caption": "EC2 instance",
+   "order": 186,
+   "sha": "da3249d14ae8",
+   "format": "emf",
+   "category": "Example architecture"
+  },
+  {
+   "slide": 24,
+   "image": "image27.png",
+   "caption": "Elastic Load Balancing",
+   "order": 187,
+   "sha": "1078f33d36e8",
+   "format": "png",
+   "category": "Example architecture",
+   "duplicateOf": "image27.png"
+  },
+  {
+   "slide": 24,
+   "image": "image44.png",
+   "caption": "CloudFrontdistribution",
+   "order": 188,
+   "sha": "68075a25bfd5",
+   "format": "png",
+   "category": "Example architecture",
+   "duplicateOf": "image44.png"
+  },
+  {
+   "slide": 24,
+   "image": "image25.png",
+   "caption": "Elastic Load Balancing",
+   "order": 189,
+   "sha": "4417e2e6b907",
+   "format": "png",
+   "category": "Example architecture",
+   "duplicateOf": "image25.png"
+  },
+  {
+   "slide": 24,
+   "image": "image33.png",
+   "caption": "Amazon S3 bucket",
+   "order": 190,
+   "sha": "13af8a772126",
+   "format": "png",
+   "category": "Example architecture",
+   "duplicateOf": "image33.png"
+  },
+  {
+   "slide": 24,
+   "image": "image36.png",
+   "caption": "data volume",
+   "order": 191,
+   "sha": "aecec7a6c95c",
+   "format": "png",
+   "category": "Example architecture",
+   "duplicateOf": "image36.png"
+  },
+  {
+   "slide": 24,
+   "image": "image37.png",
+   "caption": "Amazon EBS snapshot",
+   "order": 192,
+   "sha": "69d9612c9bfa",
+   "format": "png",
+   "category": "Example architecture",
+   "duplicateOf": "image37.png"
+  },
+  {
+   "slide": 24,
+   "image": "image36.png",
+   "caption": "root volume",
+   "order": 193,
+   "sha": "aecec7a6c95c",
+   "format": "png",
+   "category": "Example architecture",
+   "duplicateOf": "image36.png"
+  }
+ ]
+}

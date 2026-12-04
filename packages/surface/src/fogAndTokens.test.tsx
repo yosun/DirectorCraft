@@ -133,6 +133,6 @@ describe('G-RTS-68 RTS theme tokens', () => {
     }
   });
   it('the minimap uses its token in an RTS HUD', () => {
-    expect(readFileSync(join(__dirname, 'rts.css'), 'utf8')).toContain('var(--dc-minimap-bg)');
+    expect(readFileSync(join(__dirname, 'realtime.css'), 'utf8')).toContain('var(--dc-minimap-bg)');
   });
 });

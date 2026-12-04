@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { createMemoryStore } from '@directorcraft/core';
 import { FLEET_MAX, ID } from './ids';
 import { capacityLabel, objectiveLabel, selectFleet, stepsOfJob } from './index';
-import { scaleInShortcut } from './shortcuts';
+import { setDesiredCapacityShortcut } from './shortcuts';
 import { mkAws, reinforce, scaleIn, settle, terminate, tick } from './testkit';
 
 const fleet = (core: ReturnType<typeof mkAws>['core']) => selectFleet(core.view());
@@ -289,14 +289,16 @@ describe('queue support: steps fold under their capacity job', () => {
     const jobId = core.probe.jobs().find((j) => j.operation === 'setCapacity')!.jobId;
     settle(core);
     const steps = stepsOfJob(core.view(), jobId);
-    expect(steps.map((s) => s.text)).toEqual(['Fleet size set to 3', 'Fleet membership changed', 'A unit is warming up', 'A unit passed its health check']);
+    expect(steps.map((s) => s.text)).toEqual(['Fleet size set to 3', 'Fleet membership changed', 'An instance is warming up', 'An instance passed its health check']);
   });
 });
 
 describe('typed shortcuts', () => {
-  it('"scale in barracks to N" builds the same command the card does', () => {
-    const r = scaleInShortcut.parse('Scale in barracks to 1', undefined as never);
-    expect(r).toEqual({ ok: true, command: { domain: 'aws', capability: 'scale-in', entityIds: [ID.asg], args: { size: 1 } } });
-    expect(scaleInShortcut.parse('scale out barracks', undefined as never)).toBeNull();
+  it('"set desired capacity of <group> to N" builds the same command the card does, up or down', () => {
+    const { core } = mkAws();
+    const ctx = { view: core.view(), selection: [], group: () => [], playhead: 0 };
+    expect(setDesiredCapacityShortcut.parse('Set desired capacity of the group to 1', ctx)).toEqual({ ok: true, command: { domain: 'aws', capability: 'set-desired-capacity', entityIds: [ID.asg], args: { desiredCapacity: 1 } } });
+    expect(setDesiredCapacityShortcut.parse('set desired capacity of asg-barracks to 4', ctx)).toEqual({ ok: true, command: { domain: 'aws', capability: 'set-desired-capacity', entityIds: [ID.asg], args: { desiredCapacity: 4 } } });
+    expect(setDesiredCapacityShortcut.parse('scale out barracks', ctx)).toBeNull();
   });
 });

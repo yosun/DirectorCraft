@@ -24,7 +24,7 @@ const withPanels = (...slots: ('hud-top' | 'selection' | 'minimap-extra' | 'cont
 });
 
 describe('Esc routing (G-RTS-66)', () => {
-  const base: EscState = { placing: false, armed: false, formOpen: false, helpOpen: false, keysOpen: false, confirming: false, cardPage: false, overlayOpen: false, selectionCount: 0, rts: true, hasEscMenu: false };
+  const base: EscState = { placing: false, armed: false, formOpen: false, helpOpen: false, keysOpen: false, confirming: false, cardPage: false, overlayOpen: false, selectionCount: 0, realtime: true, hasEscMenu: false };
   it('goes placement, then menus, then overlay, then selection, then the game menu', () => {
     const all: EscState = { ...base, placing: true, armed: true, helpOpen: true, formOpen: true, keysOpen: true, confirming: true, cardPage: true, overlayOpen: true, selectionCount: 2, hasEscMenu: true };
     const seq: string[] = [];
@@ -39,8 +39,8 @@ describe('Esc routing (G-RTS-66)', () => {
     expect(seq).toEqual(['placing', 'armed', 'keys', 'form', 'help', 'confirm', 'page', 'overlay', 'selection', 'open-menu']);
   });
   it('a plain surface stops at menus: no selection clearing, no game menu', () => {
-    expect(escapeTarget({ ...base, rts: false, selectionCount: 3, hasEscMenu: true })).toBe('none');
-    expect(escapeTarget({ ...base, rts: false, formOpen: true })).toBe('form');
+    expect(escapeTarget({ ...base, realtime: false, selectionCount: 3, hasEscMenu: true })).toBe('none');
+    expect(escapeTarget({ ...base, realtime: false, formOpen: true })).toBe('form');
   });
 });
 

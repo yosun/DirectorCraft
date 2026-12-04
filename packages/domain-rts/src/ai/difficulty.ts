@@ -53,23 +53,27 @@ export interface Params {
   recall: number;
   /** Percent of the wave value kept home as the base guard when attacking. */
   guardPct: number;
+  /** 1: build a shipyard and a fleet when the sea reaches the enemy (water maps). */
+  naval: number;
+  /** Most warships the fleet keeps. */
+  fleetMax: number;
 }
 
 export const DIFFICULTY: Readonly<Record<AiDifficulty, Params>> = {
   easy: {
     interval: 30, commands: 3, mistakePct: 40, planDelayPct: 260, workerCap: 6, queueDepth: 1, prodMax: 1, maxBases: 1, expandWorkers: 99,
     towersPerBase: 0, waveBase: 300, waveStep: 100, waveMax: 800, launchPct: 60, retreatBelowPct: 0, scout: 1, scoutAtSec: 240, research: 0,
-    spells: 0, focus: 0, harass: 0, harassSize: 99, pullWorkers: 0, recall: 0, guardPct: 0,
+    spells: 0, focus: 0, harass: 0, harassSize: 99, pullWorkers: 0, recall: 0, guardPct: 0, naval: 0, fleetMax: 0,
   },
   normal: {
     interval: 10, commands: 8, mistakePct: 3, planDelayPct: 100, workerCap: 20, queueDepth: 2, prodMax: 3, maxBases: 2, expandWorkers: 9,
     towersPerBase: 1, waveBase: 700, waveStep: 250, waveMax: 2400, launchPct: 120, retreatBelowPct: 60, scout: 1, scoutAtSec: 150, research: 1,
-    spells: 1, focus: 1, harass: 0, harassSize: 99, pullWorkers: 1, recall: 0, guardPct: 10,
+    spells: 1, focus: 1, harass: 0, harassSize: 99, pullWorkers: 1, recall: 0, guardPct: 10, naval: 1, fleetMax: 3,
   },
   hard: {
     interval: 5, commands: 16, mistakePct: 0, planDelayPct: 70, workerCap: 28, queueDepth: 2, prodMax: 5, maxBases: 3, expandWorkers: 7,
-    towersPerBase: 2, waveBase: 600, waveStep: 300, waveMax: 4000, launchPct: 140, retreatBelowPct: 70, scout: 1, scoutAtSec: 45, research: 1,
-    spells: 1, focus: 1, harass: 1, harassSize: 3, pullWorkers: 1, recall: 1, guardPct: 15,
+    towersPerBase: 2, waveBase: 800, waveStep: 300, waveMax: 4000, launchPct: 140, retreatBelowPct: 70, scout: 1, scoutAtSec: 45, research: 1,
+    spells: 1, focus: 1, harass: 1, harassSize: 3, pullWorkers: 1, recall: 1, guardPct: 15, naval: 1, fleetMax: 6,
   },
 };
 

@@ -6,7 +6,7 @@ import { clickAtWorld, openDrawer, openRts, pointerClick, startLayout, startSkir
  * Window sizes for the RTS vertical (production-bar X10, quality check 11): 1280x720, 1024x768 and 390x844, both rulesets, both themes.
  * For each: the setup dialog fits the window; the running game has no horizontal overflow, no control overlapped by another, nothing
  * interactive cut off at a side; with the four drawer panels open (1280 and 1024) the same holds. A screenshot of each state goes to
- * `docs/screenshots/rts-r7-<ruleset>-<theme>-<w>x<h>[-setup|-drawer].png`. At 390 px the surface is stacked (every panel shown, no
+ * `.crew/screenshots/rts-r7-<ruleset>-<theme>-<w>x<h>[-setup|-drawer].png`. At 390 px the surface is stacked (every panel shown, no
  * drawer toggles), so there the full page is shot.
  */
 const SIZES = [
@@ -24,7 +24,7 @@ const THEMES = [
 ] as const;
 
 test.use({ actionTimeout: 15_000 });
-const shot = (name: string) => fileURLToPath(new URL(`../docs/screenshots/rts-r7-${name}.png`, import.meta.url));
+const shot = (name: string) => fileURLToPath(new URL(`../.crew/screenshots/rts-r7-${name}.png`, import.meta.url));
 
 /** Same rules as viewport.spec.ts: boxes are clipped by scrolling ancestors; two controls may not share more than 3 px both ways. */
 async function layoutReport(page: Page) {

@@ -48,7 +48,7 @@ describe.each(['rts-fantasy', 'rts-scifi'] as const)('registration %s, with a ga
   it('turns the surface into a real-time one: no undo, a 3x3 card with pages, fog-aware lists, the game menu on Esc', () => {
     const o = options(game());
     expect(o).toMatchObject({ commandCard: { columns: 3, rows: 3, ticksPerSecond: 10 }, escOverlay: 'game-menu', history: { enabled: false }, hud: { selectionGrid: { max: 24, columns: 8 } } });
-    expect(o.commandCard!.pages!.map((p) => p.id).sort()).toEqual(['build', 'research', 'train']);
+    expect(o.commandCard!.pages!.map((p) => p.id).sort()).toEqual(['build', 'research', 'special', 'train']);
     expect(o.camera).toMatchObject({ edgeScroll: false });
   });
 

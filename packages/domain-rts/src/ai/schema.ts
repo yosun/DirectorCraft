@@ -71,6 +71,10 @@ export const AiPlayerSchema = z.strictObject({
   gather: z.strictObject({ x: z.int(), y: z.int() }).nullable(),
   army: GroupSchema,
   harass: GroupSchema,
+  /** The fleet of warships (naval layer). Absent until the AI first has a ship, so records made before it still parse. */
+  fleet: GroupSchema.optional(),
+  /** The ferry: units carried by a transport to an enemy shore (`ids`), the landing spot (`target`). Absent until first used. */
+  ferry: GroupSchema.optional(),
   /** The scouting unit and how many enemy start positions it has been sent to. */
   scout: z.strictObject({ id: Id, leg: Nat, done: Nat }),
   /** An expansion in progress: the node it is for, the worker sent to see the place, when it started. */

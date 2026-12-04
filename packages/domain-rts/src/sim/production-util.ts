@@ -114,11 +114,22 @@ export function popOrder(e: Entity): void {
 
 // ------------------------------------------------------------------------------------------------------------ prerequisites
 
-/** Does `owner` have a finished (not airborne is irrelevant) building of this definition. */
-export function hasBuilding(state: EngineState, owner: number, defId: string): boolean {
+/** `defId` and every building it upgrades into, in chain order (`BuildingDef.upgradesTo`). */
+export function chainFrom(rx: RulesetIndex, defId: string): string[] {
+  const out: string[] = [];
+  for (let cur: string | undefined = defId; cur !== undefined && !out.includes(cur); cur = rx.buildings.get(cur)?.upgradesTo) out.push(cur);
+  return out;
+}
+
+/**
+ * Does `owner` have a finished (not airborne is irrelevant) building of this definition. A tier counts for the buildings it grew
+ * from: a Keep satisfies "requires Hall". Without `rx` only the exact definition counts.
+ */
+export function hasBuilding(state: EngineState, owner: number, defId: string, rx?: RulesetIndex): boolean {
+  const ok = rx ? chainFrom(rx, defId) : [defId];
   for (const k in state.entities) {
     const e = state.entities[k] as Entity;
-    if (e.kind === 'building' && e.owner === owner && e.defId === defId && e.construction === null && e.hp > 0) return true;
+    if (e.kind === 'building' && e.owner === owner && e.construction === null && e.hp > 0 && ok.includes(e.defId)) return true;
   }
   return false;
 }
@@ -129,7 +140,7 @@ export function requirementsMet(state: EngineState, rx: RulesetIndex, owner: num
   if (!p) return false;
   for (const id of requires) {
     if (rx.buildings.has(id)) {
-      if (!hasBuilding(state, owner, id)) return false;
+      if (!hasBuilding(state, owner, id, rx)) return false;
     } else if (!p.upgrades.includes(id)) return false;
   }
   return true;

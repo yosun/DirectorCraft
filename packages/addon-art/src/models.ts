@@ -1,5 +1,5 @@
 /**
- * Typed per-model input builders from the verified brief (docs/rts/art-models.md section 2, 7).
+ * Typed per-model input builders from the verified brief (.crew/rts/art-models.md section 2, 7).
  * Field names are the exact names from fal's OpenAPI files read on 2026-11-29. Every input is validated with a strict
  * Zod schema before it can be sent, and every output with a loose one (fal adds fields).
  *

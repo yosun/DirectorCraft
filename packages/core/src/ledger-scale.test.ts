@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { canonicalJson, createCore, createFixtureDomain, createManualClock, createMemoryStore, defineCapability, foldEvents, initialState, reduce, type DomainRegistration, type EventStore, type JournalEvent } from './index';
 
 /**
- * G-RTS-55 regression (benchmark from docs/rts/ui-feature-inventory.md Appendix A, variant B): one system-origin command per sim tick.
+ * G-RTS-55 regression (benchmark from .crew/rts/ui-feature-inventory.md Appendix A, variant B): one system-origin command per sim tick.
  * 30 minutes at 10 ticks per second is 18,000 commands. Before the fix the ledger map was copied per command: 18,000 commands took
  * 33 s to replay. Measured after the fix on a quiet laptop: replay 0.12 s, live 0.8 s. The bounds (5 s replay, 15 s live, test timeout 120 s) are
  * about 40x that so a loaded CI box does not flake, and still fail on a return to a per-command copy of the ledger (before: 52 s replay, 62 s live).

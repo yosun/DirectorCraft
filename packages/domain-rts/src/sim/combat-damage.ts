@@ -1,7 +1,7 @@
 import { damagePercent, type Attack } from '../ruleset';
 import type { SystemContext } from './context';
 import { TILE, fdiv, idiv } from './fixed';
-import { isEntityVisibleTo, revealsOf } from './fog';
+import { isEntityVisibleTo, revealsOf, type Reveal } from './fog';
 import { ruleParams } from './params';
 import { isEnemy, numData, sameTeam } from './production-util';
 import type { RulesetIndex } from './rules';
@@ -66,11 +66,14 @@ export function dealDamage(state: EngineState, rx: RulesetIndex, tick: number, t
   return dmg;
 }
 
-/** Is a reveal of `viewer`'s team covering the tile of `e`. Reveals also expose invisible units. */
+/** Detection circles (the `detection` spell effect): like reveals they expose invisible units, but they show no map. */
+export const detectsOf = (state: Pick<EngineState, 'ext'>): Reveal[] => (Array.isArray(state.ext.detects) ? (state.ext.detects as unknown as Reveal[]) : []);
+
+/** Is a reveal or a detection circle of `viewer`'s team covering the tile of `e`. Both expose invisible units. */
 export function isDetected(state: EngineState, viewer: number, e: Entity): boolean {
   const tx = fdiv(e.x, TILE);
   const ty = fdiv(e.y, TILE);
-  for (const r of revealsOf(state)) if (sameTeam(state, viewer, r.p) && (tx - r.x) * (tx - r.x) + (ty - r.y) * (ty - r.y) <= r.r * r.r + r.r) return true;
+  for (const r of [...revealsOf(state), ...detectsOf(state)]) if (sameTeam(state, viewer, r.p) && (tx - r.x) * (tx - r.x) + (ty - r.y) * (ty - r.y) <= r.r * r.r + r.r) return true;
   return false;
 }
 

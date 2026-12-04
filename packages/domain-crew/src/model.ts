@@ -58,6 +58,24 @@ export interface CrewState {
   readonly workers: Readonly<Record<string, WorkerInfo>>;
   /** Highest user document number ever issued (U1, U2..). Never decreases. */
   readonly docSeq: number;
+  /** Live mode (the owner's Kiro Crew). Absent until the mode is first switched, so the state and every golden hash of the Local simulator stay as they were. */
+  readonly live?: LiveCrewState;
+}
+
+/** An entity of the Local simulator (a worker or the Report hall) put aside while Live mode shows the owner's sessions. */
+export interface StashedEntity {
+  readonly id: string;
+  readonly archetype: string;
+  readonly label?: string;
+  readonly props: Readonly<Record<string, unknown>>;
+}
+export interface LiveCrewState {
+  readonly mode: 'local' | 'live';
+  /** Observation sequence number of the last applied sync. */
+  readonly seq: number;
+  /** Agents the owner's Kiro Crew offers for a new session, from the last sync that changed them. */
+  readonly agents: readonly { readonly name: string; readonly description: string | null }[];
+  readonly stash: readonly StashedEntity[];
 }
 
 export interface WorkerInfo {
@@ -103,6 +121,11 @@ export const CREW_EVENTS = [
   { type: 'assignment-reinstated', schema: z.object({ assignmentId: z.string(), withdrawId: z.string() }) },
   { type: 'queue-run', schema: z.object({ runs: z.array(z.object({ assignmentId: z.string(), jobId: z.string() })) }) },
   { type: 'result-recorded', schema: ResultSchema },
+  {
+    type: 'live-mode-set',
+    schema: z.object({ mode: z.enum(['local', 'live']), stash: z.array(z.object({ id: z.string(), archetype: z.string(), label: z.string().optional(), props: z.record(z.string(), z.unknown()) })).optional() }),
+  },
+  { type: 'live-synced', schema: z.object({ seq: z.number().int().nonnegative(), agents: z.array(z.object({ name: z.string(), description: z.string().nullable() })).optional() }) },
 ] as const;
 
 const patch = (list: readonly Assignment[], id: string, f: (a: Assignment) => Assignment): Assignment[] => list.map((a) => (a.id === id ? f(a) : a));
@@ -177,12 +200,25 @@ export function reduceCrew(state: unknown, e: { type: string; payload: unknown }
       const r = e.payload as CrewResult;
       return { ...s, results: { ...s.results, [r.assignmentId]: r } };
     }
+    case 'live-mode-set': {
+      const { mode, stash } = e.payload as { mode: 'local' | 'live'; stash?: StashedEntity[] };
+      const prev = s.live;
+      return { ...s, live: { mode, seq: prev?.seq ?? 0, agents: mode === 'live' ? (prev?.agents ?? []) : [], stash: mode === 'live' ? (stash ?? []) : [] } };
+    }
+    case 'live-synced': {
+      const { seq, agents } = e.payload as { seq: number; agents?: LiveCrewState['agents'] };
+      const prev = s.live ?? { mode: 'live' as const, seq: 0, agents: [], stash: [] };
+      return { ...s, live: { ...prev, seq: Math.max(prev.seq, seq), agents: agents ?? prev.agents } };
+    }
     default:
       return s;
   }
 }
 
 // ------------------------------------------------------------------ projections (selectors)
+export const liveOf = (state: Pick<CoreState, 'domain'>): LiveCrewState | undefined => crewOf(state).live;
+/** True while the map shows the owner's Kiro Crew instead of the Local simulator. */
+export const isLiveMode = (state: Pick<CoreState, 'domain'>): boolean => liveOf(state)?.mode === 'live';
 export const crewOf = (state: Pick<CoreState, 'domain'>): CrewState => (state.domain[DOMAIN] as CrewState | undefined) ?? initialCrewState();
 
 /** Runnable = queued, or submitted earlier whose job failed or stayed unresolved with no result (retry). */

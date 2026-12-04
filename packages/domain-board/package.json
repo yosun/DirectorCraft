@@ -1,0 +1,9 @@
+{
+  "name": "@directorcraft/domain-board",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": { "typecheck": "tsc --noEmit -p tsconfig.json" },
+  "dependencies": { "@directorcraft/core": "workspace:*", "@directorcraft/surface": "workspace:*", "react": "^19.3.1", "react-dom": "^19.3.1", "zod": "^4.6.7" }
+}

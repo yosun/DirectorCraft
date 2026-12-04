@@ -82,8 +82,8 @@ export const DEFAULT_PARAMS: RuleParams = {
 };
 
 const BY_RULESET: Readonly<Record<string, RuleParams>> = {
-  // Warcraft II style: one worker per mine at a time, splash hurts friends, you need to have explored the ground, a builder survives.
-  'rts-fantasy': { ...DEFAULT_PARAMS, gatherersPerNode: 1, placementFog: 'explored', townHallGapTiles: 3, dropOffNodeGapTiles: 3, buildRadiusTiles: 0, friendlyFireSplash: true, friendlyFireSpells: true, elimination: 'both' },
+  // Warcraft II style: two workers per mine at a time (one made a mine yield the same whatever the worker count, G-RTS-131), splash hurts friends, you need to have explored the ground, a builder survives.
+  'rts-fantasy': { ...DEFAULT_PARAMS, gatherersPerNode: 2, placementFog: 'explored', townHallGapTiles: 3, dropOffNodeGapTiles: 3, buildRadiusTiles: 0, friendlyFireSplash: true, friendlyFireSpells: true, elimination: 'both' },
   // StarCraft style: two workers per node, no friendly fire, you must see the ground, the Hollow Brood builder is consumed.
   'rts-scifi': { ...DEFAULT_PARAMS, gatherersPerNode: 2, placementFog: 'visible', townHallGapTiles: 4, dropOffNodeGapTiles: 2, buildRadiusTiles: 0, builderConsumedFactions: ['hollow'], friendlyFireSplash: false, friendlyFireSpells: false, elimination: 'buildings' },
 };

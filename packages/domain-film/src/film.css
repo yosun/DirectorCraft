@@ -32,7 +32,10 @@
   padding: 2px 8px;
 }
 .film-num {
-  width: 64px;
+  width: 58px;
+  min-height: 24px;
+  padding-inline: 5px;
+  border-radius: 3px;
   background: var(--dc-bg);
   color: var(--dc-text);
   border: 1px solid var(--dc-panel-edge);
@@ -40,11 +43,13 @@
 }
 .film-grid {
   display: grid;
-  grid-template-columns: auto repeat(4, auto);
+  grid-template-columns: minmax(38px, 1fr) repeat(4, minmax(24px, 1fr));
   gap: 4px;
   align-items: center;
   justify-content: start;
+  max-width: 216px;
 }
+.film-grid .film-btn { padding: 2px 4px; min-height: 24px; font-size: 14px; }
 .film-way {
   display: flex;
   flex-wrap: wrap;
@@ -62,4 +67,278 @@
 .film-scrub {
   width: 140px;
   accent-color: var(--dc-accent);
+}
+
+.film-stage {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  --dc-film-studio: #263137;
+  --dc-film-deck: #ab9281;
+  --dc-film-key: #ffe1b5;
+  --dc-film-fill: #b5dce5;
+  --dc-film-tape: #f6dea7;
+}
+.film-stage::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 49% 46%, transparent 43%, color-mix(in srgb, var(--dc-film-studio) 36%, transparent) 100%);
+}
+.film-map-labels {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  overflow: hidden;
+  pointer-events: none;
+}
+.film-performer, .film-mark, .film-destination {
+  position: absolute;
+  left: 0;
+  top: 0;
+  visibility: hidden;
+  white-space: nowrap;
+  color: var(--dc-text);
+  background: color-mix(in srgb, var(--dc-panel) 94%, transparent);
+  line-height: 1.1;
+}
+.film-performer {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 7px;
+  border-radius: 2px;
+  font-size: 11px;
+  font-weight: 600;
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--dc-film-studio) 40%, transparent);
+}
+.film-performer::before {
+  width: 4px;
+  height: 4px;
+  background: var(--dc-text-dim);
+  border-radius: 50%;
+  content: '';
+}
+.film-performer[data-selected='true'] { outline: 1px solid var(--dc-select); }
+.film-performer[data-selected='true']::before { background: var(--dc-select); }
+.film-mark {
+  padding: 3px 6px;
+  border: 1px solid color-mix(in srgb, var(--dc-accent) 64%, transparent);
+  border-radius: 2px;
+  font: 600 10px/1.2 ui-monospace, monospace;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+}
+.film-mark[data-live='true'], .film-destination {
+  background: var(--dc-target);
+  color: var(--dc-bg);
+  border-color: var(--dc-target);
+}
+.film-mark[data-hover='true'] { outline: 2px solid var(--dc-target); outline-offset: 2px; }
+.film-destination {
+  padding: 5px 9px;
+  border-radius: 3px;
+  font-size: 12px;
+  font-weight: 650;
+  box-shadow: 0 1px 8px color-mix(in srgb, var(--dc-film-studio) 50%, transparent);
+}
+.film-destination[data-ok='false'] { background: var(--dc-bad); }
+.film-monitor {
+  position: absolute;
+  z-index: 6;
+  width: clamp(140px, 24%, 258px);
+  padding: 3px;
+  color: var(--dc-text);
+  background: var(--dc-panel);
+  border: 1px solid color-mix(in srgb, var(--dc-text-dim) 50%, var(--dc-panel));
+  border-radius: 4px;
+  box-shadow: 0 5px 17px color-mix(in srgb, var(--dc-film-studio) 48%, transparent);
+  pointer-events: none;
+}
+.film-monitor-head, .film-monitor-state {
+  display: flex;
+  align-items: center;
+}
+.film-monitor-head {
+  justify-content: space-between;
+  gap: 4px;
+  min-height: 22px;
+  padding: 0 5px 2px;
+  font: 600 10px/1.2 var(--dc-font);
+}
+.film-monitor-state {
+  gap: 4px;
+  color: var(--dc-text-dim);
+  font: 9px/1 ui-monospace, monospace;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+.film-monitor-state::before {
+  content: '';
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.film-monitor-state[data-playing='true'] { color: var(--dc-ok); }
+.film-monitor-tools { display: flex; align-items: center; gap: 4px; }
+.film-monitor-btn {
+  pointer-events: auto;
+  min-width: 20px;
+  height: 18px;
+  padding: 0 4px;
+  font: 600 11px/1 var(--dc-font);
+  color: var(--dc-text);
+  background: transparent;
+  border: 1px solid color-mix(in srgb, var(--dc-text-dim) 60%, var(--dc-panel));
+  border-radius: 3px;
+  cursor: pointer;
+}
+.film-monitor-btn:hover:not(:disabled), .film-monitor-btn:focus-visible { background: var(--dc-accent); color: var(--dc-panel); }
+.film-monitor-btn:disabled { opacity: .45; cursor: default; }
+.film-monitor-tap { position: absolute; inset: 0; z-index: 2; padding: 0; border: 0; background: transparent; cursor: zoom-in; pointer-events: auto; }
+.film-monitor-stage { display: block; }
+.film-monitor-note { padding: 0 0 6px; color: var(--dc-text-dim); font: 12px/1.4 var(--dc-font); }
+/* Full screen: the same picture, letterboxed to its 16:9 shape, over the whole stage. */
+.film-monitor[data-full='true'] {
+  inset: 0;
+  z-index: 9;
+  width: auto;
+  display: flex;
+  flex-direction: column;
+  padding: 8px 12px 12px;
+  background: color-mix(in srgb, var(--dc-film-studio) 92%, black);
+  border-radius: 0;
+  pointer-events: auto;
+}
+.film-monitor[data-full='true'] .film-monitor-head { font-size: 13px; min-height: 32px; padding: 0 0 6px; }
+.film-monitor[data-full='true'] .film-monitor-state { font-size: 11px; }
+.film-monitor[data-full='true'] .film-monitor-btn { height: 26px; padding: 0 10px; font-size: 13px; }
+.film-monitor[data-full='true'] .film-monitor-stage { flex: 1; min-height: 0; container-type: size; display: grid; place-items: center; }
+.film-monitor[data-full='true'] .film-monitor-picture { width: min(100cqw, calc(100cqh * 16 / 9)); }
+.film-monitor-picture {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  background: var(--dc-film-studio);
+}
+.film-viewfinder {
+  position: absolute;
+  inset: 8%;
+  opacity: .6;
+  --corner: linear-gradient(var(--dc-film-tape), var(--dc-film-tape));
+  background:
+    var(--corner) left top / 8px 1px, var(--corner) left top / 1px 8px,
+    var(--corner) right top / 8px 1px, var(--corner) right top / 1px 8px,
+    var(--corner) left bottom / 8px 1px, var(--corner) left bottom / 1px 8px,
+    var(--corner) right bottom / 8px 1px, var(--corner) right bottom / 1px 8px;
+  background-repeat: no-repeat;
+}
+.film-transport {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+.film-transport .dc-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.film-transport .dc-btn[data-testid='transport-play'] {
+  color: var(--dc-bg);
+  background: var(--dc-accent);
+  border-color: var(--dc-accent);
+}
+.film-transport-icon {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  flex: none;
+  background: currentColor;
+}
+.film-transport-icon[data-symbol='play'] { clip-path: polygon(19% 6%, 93% 50%, 19% 94%); }
+.film-transport-icon[data-symbol='pause'] { clip-path: polygon(14% 10%, 41% 10%, 41% 90%, 14% 90%, 14% 10%, 60% 10%, 86% 10%, 86% 90%, 60% 90%, 60% 10%); }
+.film-transport-icon[data-symbol='stop'] { clip-path: inset(18% round 1px); }
+.film-transport-icon[data-symbol='back'] { clip-path: polygon(8% 12%, 24% 12%, 24% 88%, 8% 88%, 8% 50%, 87% 10%, 87% 90%, 14% 50%); }
+.film-transport-icon[data-symbol='next'] { clip-path: polygon(92% 12%, 76% 12%, 76% 88%, 92% 88%, 92% 50%, 13% 10%, 13% 90%, 86% 50%); }
+.film-scrub { width: clamp(62px, 6vw, 110px); margin-inline: 5px; }
+.film-length { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; color: var(--dc-text-dim); font: 11px/1.4 var(--dc-font); white-space: nowrap; }
+.film-length-input { width: 52px; min-height: 24px; }
+.film-length-error { max-width: 220px; white-space: normal; font-size: 11px; }
+.film-clock { color: var(--dc-text-dim); font: 11px/1.4 ui-monospace, monospace; white-space: nowrap; }
+
+/* View sphere: drag to turn the camera, click a dot to look from that side (view state only). */
+.film-gizmo {
+  position: absolute;
+  top: 12px;
+  z-index: 6;
+  touch-action: none;
+  user-select: none;
+}
+.film-gizmo-ball {
+  position: absolute;
+  border-radius: 50%;
+  cursor: grab;
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--dc-text) 14%, var(--dc-panel)), color-mix(in srgb, var(--dc-panel) 88%, transparent) 72%);
+  border: 1px solid color-mix(in srgb, var(--dc-text-dim) 55%, var(--dc-panel));
+  box-shadow: 0 3px 10px color-mix(in srgb, var(--dc-film-studio) 55%, transparent);
+}
+.film-gizmo-ball:active { cursor: grabbing; }
+.film-gizmo-dot {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  font: 700 10px/1 inherit;
+  color: var(--dc-text);
+  background: var(--dc-panel);
+  border: 1px solid var(--dc-accent);
+  border-radius: 50%;
+  cursor: pointer;
+}
+.film-gizmo-dot[data-near='false'] { opacity: .5; border-color: var(--dc-text-dim); }
+.film-gizmo-dot:hover, .film-gizmo-dot:focus-visible { background: var(--dc-accent); color: var(--dc-panel); opacity: 1; }
+/* Director camera handles on the stage: the tripod foot and the aim point. */
+.film-rig-handle {
+  position: absolute;
+  left: 0;
+  top: 0;
+  min-width: 34px;
+  height: 20px;
+  padding: 0 5px;
+  display: grid;
+  place-items: center;
+  font: 700 10px/1 inherit;
+  color: var(--dc-panel);
+  background: var(--dc-accent);
+  border: 2px solid var(--dc-panel);
+  box-shadow: 0 0 0 1px var(--dc-text);
+  border-radius: 10px;
+  cursor: grab;
+  pointer-events: auto;
+  touch-action: none;
+  visibility: hidden;
+}
+.film-rig-handle[data-kind='aim'] { background: var(--dc-panel); color: var(--dc-accent); border-color: var(--dc-accent); }
+
+.film-field { display: flex; flex: 1; flex-direction: column; gap: 2px; font-size: 12px; }
+
+@media (max-width: 600px) {
+  .film-transport .dc-btn { padding-inline: 6px; }
+  .film-clock { font-size: 10px; }
+  .film-length > span:first-child { display: none; }
+  .film-length-input { width: 44px; }
+  .film-scrub { width: 42px; margin-inline: 3px; }
+  .film-monitor { width: min(27%, 144px); }
+  .film-monitor-state { font-size: 0; }
+  /* the small inset: the title on one row, its buttons on the next, so none are clipped */
+  .film-monitor:not([data-full='true']) .film-monitor-head { flex-wrap: wrap; justify-content: flex-start; row-gap: 2px; }
+  .film-monitor:not([data-full='true']) .film-monitor-state { display: none; }
+  .film-monitor:not([data-full='true']) .film-monitor-tools { width: 100%; justify-content: flex-end; }
+  .film-monitor[data-full='true'] .film-monitor-state { font-size: 0; }
 }

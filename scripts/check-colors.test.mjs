@@ -38,4 +38,14 @@ describe('T-219: renderers use theme CSS variables only (grep check)', () => {
     expect(errs.join('\n')).toMatch(/rgb\(\)\/hsl\(\) colour/);
     expect(errs.join('\n')).toMatch(/named colour/);
   });
+
+  it('scans a new packages/domain-* without any edit to the script', () => {
+    const tmp = join(repo, '.tmp');
+    mkdirSync(tmp, { recursive: true });
+    const root = mkdtempSync(join(tmp, 'col-new-'));
+    mkdirSync(join(root, 'packages/domain-newapp/src'), { recursive: true });
+    for (const p of ['surface', 'widget-timeline']) mkdirSync(join(root, 'packages', p, 'src'), { recursive: true });
+    writeFileSync(join(root, 'packages/domain-newapp/src/view.tsx'), "export const c = { fill: '#abcdef' };\n");
+    expect(check(root).join('\n')).toMatch(/domain-newapp\/src\/view\.tsx:1 hex colour/);
+  });
 });

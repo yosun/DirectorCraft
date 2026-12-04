@@ -1,0 +1,289 @@
+/* Character Caster widget. Colours come from the surface theme variables only (Skeleton Crew and neutral). */
+/* The caster is a side sheet over the right-hand panels (the widget strip under the stage is too short for it). The surface marks
+   each widget's section with data-slot; only this widget's slot is styled here. */
+.dc-widget[data-slot='caster'] {
+  position: fixed;
+  z-index: 30;
+  top: 100px;
+  right: 8px;
+  bottom: 196px;
+  width: min(780px, calc(100vw - 16px));
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-shadow: 0 10px 36px rgb(0 0 0 / 45%);
+}
+@media (max-width: 700px) {
+  .dc-widget[data-slot='caster'] {
+    top: 60px;
+    bottom: 8px;
+  }
+}
+.caster {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--dc-text);
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding-right: 4px;
+}
+.caster-cast {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+.caster-card {
+  display: grid;
+  grid-template-columns: 34px auto;
+  grid-template-rows: auto auto;
+  column-gap: 6px;
+  align-items: center;
+  text-align: left;
+  min-width: 150px;
+  padding: 4px 6px;
+}
+.caster-card[aria-pressed='true'] {
+  outline: 2px solid var(--dc-accent);
+  outline-offset: -2px;
+}
+.caster-card small {
+  grid-column: 2;
+  color: var(--dc-text-dim);
+  font-size: 10px;
+}
+.caster-card .film-error {
+  color: var(--dc-bad);
+}
+.caster-thumb {
+  grid-row: 1 / span 2;
+  width: 34px;
+  height: 46px;
+  object-fit: cover;
+  border-radius: 3px;
+  border: 1px solid var(--dc-panel-edge);
+}
+.caster-thumb-empty {
+  display: block;
+}
+.caster-card-name {
+  font-weight: 700;
+}
+.caster-main {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+}
+.caster-main > .caster-col {
+  grid-column: 1 / -1;
+}
+@media (max-width: 640px) {
+  .caster-main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.caster-fitwrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: center;
+}
+.caster-fit {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  border: 1px solid var(--dc-panel-edge);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.caster-fit-wait {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #222;
+}
+.caster-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 8px;
+  border: 1px solid var(--dc-panel-edge);
+  border-radius: 4px;
+  min-width: 0;
+}
+.caster-section small {
+  color: var(--dc-text-dim);
+}
+.caster-section .film-error {
+  color: var(--dc-bad);
+}
+.caster-h {
+  margin: 0;
+  font-size: 12px;
+}
+.caster-col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.caster-look {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.caster-who {
+  margin: 0;
+  font-weight: 700;
+}
+.caster-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+}
+.caster-label {
+  min-width: 82px;
+  color: var(--dc-text-dim);
+}
+.caster-swatches,
+.caster-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  align-items: center;
+}
+.caster-swatch {
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--dc-panel-edge);
+  cursor: pointer;
+}
+.caster-swatch[aria-pressed='true'] {
+  outline: 2px solid var(--dc-accent);
+  outline-offset: 1px;
+}
+.caster-swatch:focus-visible {
+  outline: 2px solid var(--dc-accent);
+  outline-offset: 2px;
+}
+.caster-colour {
+  width: 26px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--dc-panel-edge);
+  background: transparent;
+}
+.caster-notes textarea {
+  flex: 1 1 200px;
+  min-width: 0;
+  font: inherit;
+  background: var(--dc-bg);
+  color: var(--dc-text);
+  border: 1px solid var(--dc-panel-edge);
+  border-radius: 3px;
+  padding: 3px 5px;
+}
+.caster-notes small {
+  flex-basis: 100%;
+}
+.caster-inline {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+.caster-grow {
+  flex: 1 1 200px;
+}
+/* in a column the grow rule would stretch the field vertically */
+.caster-section > .caster-grow {
+  flex: 0 0 auto;
+  display: flex;
+}
+.caster-grow input {
+  flex: 1;
+  min-width: 0;
+}
+.caster input[type='text'],
+.caster-key-input,
+.caster select {
+  font: inherit;
+  background: var(--dc-bg);
+  color: var(--dc-text);
+  border: 1px solid var(--dc-panel-edge);
+  border-radius: 3px;
+  padding: 2px 5px;
+  min-height: 24px;
+}
+.caster-upload {
+  position: relative;
+  cursor: pointer;
+}
+.caster-upload input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.caster-upload:focus-within {
+  outline: 2px solid var(--dc-accent);
+}
+.caster-pics {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.caster-fig {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 150px;
+}
+.caster-fig img {
+  width: 100%;
+  border-radius: 3px;
+  border: 1px solid var(--dc-panel-edge);
+  background: #d6d6d6;
+}
+.caster-fig figcaption {
+  font-size: 10px;
+  color: var(--dc-text-dim);
+}
+.caster-wide {
+  width: min(480px, 100%);
+}
+.caster-markup {
+  background-size: cover !important;
+}
+.caster-map {
+  border-collapse: collapse;
+  width: 100%;
+}
+.caster-map th,
+.caster-map td {
+  text-align: left;
+  padding: 2px 6px;
+  border-bottom: 1px solid var(--dc-panel-edge);
+  vertical-align: top;
+}
+.caster-num {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  color: #000;
+  font-weight: 700;
+}
+.caster-status {
+  min-height: 16px;
+}

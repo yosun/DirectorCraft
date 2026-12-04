@@ -51,8 +51,10 @@ export const OrderSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('build'), def: Str, x: Milli, y: Milli, site: Int }),
   z.strictObject({ type: z.literal('repair'), target: Id }),
   z.strictObject({ type: z.literal('cast'), spell: Str, target: Int, x: Milli, y: Milli }),
+  /** A ground unit walks to a transport and boards it (see transport.ts). */
   z.strictObject({ type: z.literal('load'), target: Id }),
-  z.strictObject({ type: z.literal('unload'), x: Milli, y: Milli }),
+  /** A transport goes to (x, y) and puts `unit` (0 = everyone) on free ground there. */
+  z.strictObject({ type: z.literal('unload'), x: Milli, y: Milli, unit: Id.default(0) }),
   z.strictObject({ type: z.literal('custom'), name: Str, data: z.record(z.string(), Json) }),
 ]);
 export type Order = z.infer<typeof OrderSchema>;
@@ -85,7 +87,8 @@ export const NavSchema = z.strictObject({
 export type Nav = z.infer<typeof NavSchema>;
 
 export const QueueItemSchema = z.strictObject({
-  kind: z.enum(['train', 'research', 'custom']),
+  /** `upgrade`: the building becomes the def named in `def` when it is done (see production.ts). */
+  kind: z.enum(['train', 'research', 'custom', 'upgrade']),
   def: Str,
   progress: Nat,
   total: z.int().min(1),
@@ -354,6 +357,12 @@ export const EngineCommandSchema = z.discriminatedUnion('type', [
   z.strictObject({ ...cmdBase, type: z.literal('land'), building: Id, tx: Int, ty: Int }),
   z.strictObject({ ...cmdBase, type: z.literal('set-stance'), ids: IdList, stance: z.enum(STANCES) }),
   z.strictObject({ ...cmdBase, type: z.literal('self-destruct'), ids: IdList }),
+  /** Queues the in-place upgrade of `building` (`BuildingDef.upgradesTo`). Cancel it with `cancel-train` on its queue index. */
+  z.strictObject({ ...cmdBase, type: z.literal('upgrade'), building: Id }),
+  /** Ground units walk to the transport `target` and board it, as many as it has room for. */
+  z.strictObject({ ...cmdBase, type: z.literal('load'), ids: IdList, target: Id }),
+  /** Transports go to (x, y) and unload there: `unit` names one passenger, 0 unloads all. */
+  z.strictObject({ ...cmdBase, type: z.literal('unload'), ids: IdList, x: Milli, y: Milli, unit: Id.default(0) }),
   /** Open slot: R2 and R5 register a handler with `registerCommand(name, fn)` and define the data shape. */
   z.strictObject({ ...cmdBase, type: z.literal('custom'), name: Str, ids: z.array(Id).max(400).default([]), queue: queued, data: z.record(z.string(), Json).default({}) }),
 ]);

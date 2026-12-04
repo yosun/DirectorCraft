@@ -12,6 +12,7 @@ import {
   rtsProbe,
   setSpeedByClick,
   startLayout,
+  rtsStorage,
   type RtsLabel,
 } from './user-helpers';
 
@@ -23,7 +24,7 @@ import {
  * The canvas has no text, so the screen position of the first things (the base and the ground around it) comes from the read-only
  * snapshot probe, the same seam the task specs use.
  */
-test.use({ storageState: { cookies: [], origins: [] } });
+test.use({ storageState: rtsStorage({ helpSeen: false, view: '2d' }) }); // first-run help shown; the 2D renderer (the helpers aim with 2D pixel maths, 3D is covered by rts-3d.spec.ts)
 
 const SETUPS: { label: RtsLabel; worker: string; hall: string; supply: string; alert: RegExp; mined: string }[] = [
   { label: 'RealmCraft', worker: 'Serf', hall: 'Crown Hall', supply: 'Granary', alert: /Granary is ready\./, mined: 'Gold' },
@@ -100,3 +101,16 @@ for (const s of SETUPS) {
     });
   });
 }
+
+test('on a phone the first-run guide hands focus to skirmish setup', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'RealmCraft', exact: true }).click();
+  const guide = helpDialog(page);
+  await expect(guide).toBeVisible();
+  const setup = page.getByRole('dialog', { name: 'New skirmish', exact: true });
+  await expect(setup).toHaveCount(0);
+  await guide.getByRole('button', { name: 'Got it', exact: true }).click();
+  await expect(setup.getByRole('combobox', { name: 'Your faction', exact: true })).toBeFocused();
+  await expect(setup.getByRole('button', { name: 'Start skirmish' })).toBeInViewport();
+});

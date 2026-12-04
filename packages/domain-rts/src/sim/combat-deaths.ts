@@ -5,6 +5,7 @@ import { footprintOrigin } from './map';
 import { ruleParams } from './params';
 import { liftOf, numData } from './production-util';
 import { refundQueue } from './production';
+import { killCargo } from './transport';
 import { blankEntity, type Entity } from './state';
 
 /**
@@ -48,6 +49,7 @@ export function killEntity(ctx: SystemContext, id: number, corpse = true): boole
     if (k && k.hp > 0) k.data.kills = (numData(k, 'kills') ?? 0) + 1;
   }
   const origin = e.fw > 0 ? footprintOrigin(e) : undefined;
+  if (e.kind === 'unit') killCargo(ctx, e);
   if (e.kind === 'building') {
     refundQueue(state, e);
     // A building in the air has already given its tiles back; removing it must not clear tiles of someone else.

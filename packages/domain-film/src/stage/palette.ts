@@ -1,5 +1,10 @@
 /** Stage colours come from the theme CSS variables only (plan X8). Fallbacks apply when a token is missing. */
 export interface StagePalette {
+  readonly studio: string;
+  readonly deck: string;
+  readonly keyLight: string;
+  readonly fillLight: string;
+  readonly tape: string;
   readonly bg: string;
   readonly ground: string;
   readonly grid: string;
@@ -13,6 +18,11 @@ export interface StagePalette {
 }
 
 const TOKENS: Record<keyof StagePalette, [string, string]> = {
+  studio: ['--dc-film-studio', '#263137'],
+  deck: ['--dc-film-deck', '#a58b71'],
+  keyLight: ['--dc-film-key', '#ffd9a0'],
+  fillLight: ['--dc-film-fill', '#aec8cf'],
+  tape: ['--dc-film-tape', '#f6dea7'],
   bg: ['--dc-world-bg', '#1b1d22'],
   ground: ['--dc-world-ground', '#2b2f36'],
   grid: ['--dc-world-grid', '#3d434d'],

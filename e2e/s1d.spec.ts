@@ -4,7 +4,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
  * S1d: the user-visible parts of the capability hooks. Real pointer and keyboard input; controls found by visible text,
  * role or label. window.__dc is read for assertions only.
  *   1. Film: dragging a selected performer to a floor point sends it there (same as right-click).
- *   2. AWS: Reinforce is labelled "Cannot be undone" on its card and in its form before it runs.
+ *   2. AWS: Set desired capacity is labelled "Cannot be undone" on its card and in its form before it runs.
  *   3. AWS: the simulator steps fold under the capacity row in the Queue and expand on click.
  *   4. Crew: Run queue is labelled irreversible, and the cards the panels cover are not on the Commands card.
  */
@@ -54,25 +54,25 @@ async function openAws(page: Page) {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
   await page.getByRole('button', { name: 'AWSCraft' }).click();
-  await expect(page.getByRole('img', { name: body('EC2 unit 1') })).toBeVisible({ timeout: 15_000 });
-  const box = (await page.getByRole('img', { name: body('Barracks (Auto Scaling)') }).boundingBox())!;
+  await expect(page.getByRole('img', { name: body('storefront-web-1') })).toBeVisible({ timeout: 15_000 });
+  const box = (await page.getByRole('img', { name: body('storefront-asg') }).boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
 }
 const commands = (page: Page) => page.getByLabel('Commands', { exact: true });
 
-test('2. AWS: Reinforce says it cannot be undone on its card and in its form, before it runs', async ({ page }) => {
+test('2. AWS: Set desired capacity says it cannot be undone on its card and in its form, before it runs', async ({ page }) => {
   await openAws(page);
-  await expect(commands(page).getByRole('button', { name: /^Reinforce to 3/ })).toContainText('Cannot be undone');
-  await page.getByRole('button', { name: 'Options' }).first().click();
-  await expect(page.getByRole('form', { name: /Reinforce to 3 options/ })).toContainText('Cannot be undone. Reinforce starts a fleet size change');
+  await expect(commands(page).getByRole('button', { name: /^Set desired capacity to 3/ })).toContainText('Cannot be undone');
+  await page.getByRole('button', { name: /^Options for Set desired capacity/ }).click();
+  await expect(page.getByRole('form', { name: /Set desired capacity to 3 options/ })).toContainText('Cannot be undone. A group size change runs to completion');
   // nothing has run yet: the Queue is still empty
   await expect(page.getByText('Nothing has run yet')).toBeVisible();
 });
 
 test('3. AWS: simulator steps fold under the capacity row and open on click', async ({ page }) => {
   await openAws(page);
-  await commands(page).getByRole('button', { name: /^Reinforce to 3/ }).click();
-  await expect(page.getByText('Reinforce the fleet to 3 units')).toBeVisible();
+  await commands(page).getByRole('button', { name: /^Set desired capacity to 3/ }).click();
+  await expect(page.getByText('Set desired capacity of storefront-asg to 3')).toBeVisible();
   for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Step', exact: true }).click();
   const queue = page.locator('[data-testid="queue"]');
   const fold = queue.getByText(/^\d+ simulator steps?$/);

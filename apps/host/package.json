@@ -17,10 +17,12 @@
   "dependencies": {
     "@directorcraft/addon-art": "workspace:*",
     "@directorcraft/core": "workspace:*",
+    "@directorcraft/shared": "workspace:*",
     "@directorcraft/surface": "workspace:*",
     "@directorcraft/domain-film": "workspace:*",
     "@directorcraft/domain-crew": "workspace:*",
     "@directorcraft/domain-aws": "workspace:*",
+    "@directorcraft/domain-board": "workspace:*",
     "@directorcraft/domain-rts": "workspace:*",
     "@directorcraft/widget-timeline": "workspace:*",
     "react": "^19.3.1",

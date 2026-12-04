@@ -16,12 +16,12 @@ import { artSlotId, type ArtSubject } from './ruleset';
 import { EV, rtsStateOf, type RtsState } from './runtime-state';
 import { reasonWords } from './reasons-ui';
 import type { RtsRuntime } from './runtime';
-import { dryRun, toEngineCommands, type OrderKind } from './capabilities-orders';
+import { dryRun, nextAutoState, toEngineCommands, type OrderKind } from './capabilities-orders';
 import { gameCapabilities } from './capabilities-game';
 import { CARD_COLUMNS, planFor, type CardPlan, type PlanItem } from './capabilities-card';
 import { ART_NEUTRAL_FACTION } from './ruleset/art';
 import { isUnitRole } from './ruleset/roles';
-import { canAfford, indexRuleset, isUnlocked, requirementsMet, validatePlacement, checkCast, parseEntityKey, type EngineState, type Entity as SimEntity } from './sim';
+import { canAfford, cargoOf, indexRuleset, isUnlocked, requirementsMet, validatePlacement, checkCast, parseEntityKey, type EngineState, type Entity as SimEntity } from './sim';
 
 /**
  * One registered capability per player order (R3). The command card, the right-click scan, the hotkeys and the typed shortcuts all
@@ -75,6 +75,8 @@ const ARGS: Readonly<Partial<Record<OrderKind, z.ZodType>>> = {
   train: z.object({ building: z.string().optional(), count: z.number().int().min(1, 'Train at least one.').max(5, 'A production queue holds 5 items.').default(1).describe('How many'), at }),
   research: z.object({ building: z.string().optional(), at }),
   'cancel-train': z.object({ index: z.number().int().min(-1).default(-1).describe('Queue position (-1 = the last one)'), at }),
+  unload: z.object({ unit: z.string().min(2).optional().describe('One passenger to put down (default: all)'), at }),
+  autocast: z.object({ on: z.boolean().optional().describe('On or off (default: flip)'), at }),
   'set-stance': z.object({ stance: z.enum(['aggressive', 'defensive', 'hold', 'passive'], { error: 'Choose a stance from the list.' }).describe('Stance'), at }),
 };
 const NO_ARGS = z.object({ at }).default({});
@@ -185,8 +187,17 @@ function cardReason(b: Bound, item: PlanItem, memo: ReturnType<typeof memoFor>, 
         return buildReason(b, item, ctx.view, ids);
       case 'cast':
         return castReason(b, item, ctx.view, ids);
+      case 'unload': {
+        const state = rt.state();
+        const ships = ids.map((k) => parseEntityKey(k)).flatMap((p) => (p && state.entities[p.id] ? [state.entities[p.id] as SimEntity] : []));
+        if (ships.length > 0 && ships.every((e) => cargoOf(e).length === 0)) return reasonWords('transport-empty');
+        if (item.def !== 'here') return null;
+        const cmds = toEngineCommands({ kind: 'unload', ids, args: {}, tick: state.tick, player: localOf(ctx.view, b.domain), view: ctx.view, def: 'here', engine: state, ruleset });
+        return typeof cmds === 'string' ? reasonWords(cmds) : dryRun(state, ruleset, cmds);
+      }
       case 'train':
       case 'research':
+      case 'upgrade':
       case 'cancel-train':
       case 'cancel-build':
       case 'liftoff':
@@ -226,6 +237,7 @@ function orderCapability(b: Bound, item: PlanItem, memo: ReturnType<typeof memoF
       player: localOf(ctx.view, domain),
       view: ctx.view,
       ...(item.def ? { def: item.def } : {}),
+      ...(rt.hasGame() ? { engine: rt.state() } : {}),
       ruleset,
     });
   };
@@ -268,6 +280,8 @@ function orderCapability(b: Bound, item: PlanItem, memo: ReturnType<typeof memoF
         const chosen = chooseProducer(rt.state(), entityIds, item.archetypes);
         if (chosen) next.building = chosen;
       }
+      // The switch flips what the selected casters have now: all on gives off, anything else gives on. Journaled, so replay does not look.
+      if (item.kind === 'autocast' && next.on === undefined) next.on = nextAutoState(rt.state(), entityIds, item.def as string);
       return next;
     },
     prerequisites: [
@@ -306,7 +320,8 @@ const art = (rs: Ruleset, faction: string, role: string): { world: string; portr
 
 function buildingArchetype(b: Bound, d: Ruleset['buildings'][number], plan: CardPlan): EntityArchetypeRegistration {
   const { rt, ruleset, domain } = b;
-  const item = plan.items.find((i) => i.kind === 'build' && i.def === d.id)!;
+  const item = plan.items.find((i) => i.kind === 'build' && i.def === d.id);
+  if (!item) return { id: d.id, name: d.name, keywords: [ruleset.factions.find((f) => f.id === d.faction)?.name ?? d.faction, d.role.replace(/-/g, ' '), 'building', 'tier'], art: art(ruleset, d.faction, d.role) };
   const memo = memoFor(rt);
   const builders = (selection: readonly string[], view: StateView): string[] =>
     selection.filter((id) => {

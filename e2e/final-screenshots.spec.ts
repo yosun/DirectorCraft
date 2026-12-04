@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { shotPath } from './screenshot-path';
 import { bodyPoint, boxSelectOriginals, openAws, tilePoint } from './aws-helpers';
 
-/** Fresh screenshots for the RTS visual acceptance review (docs/screenshots/final-*.png). Assertions are on probes; the images are for a human. */
+/** Fresh screenshots for the RTS visual acceptance review (.crew/screenshots/final-*.png). Assertions are on probes; the images are for a human. */
 const out = (name: string) => shotPath(`final-${name}`);
 const snap = (page: Page, name: string) => page.screenshot({ path: out(name) });
 const center = async (page: Page, id: string) => {
@@ -79,10 +79,10 @@ test('screenshots: AWS battlefield, HUD, deployment and S3 placement', async ({ 
   await snap(page, 'aws-1-battlefield-hud');
   await boxSelectOriginals(page);
   await page.keyboard.press('Control+1');
-  await snap(page, 'aws-2-two-units-selected');
-  const barracks = await bodyPoint(page, 'asg-barracks', 20);
-  await page.mouse.click(barracks.x, barracks.y);
-  await page.getByTestId('card-reinforce').click();
+  await snap(page, 'aws-2-two-instances-selected');
+  const asg = await bodyPoint(page, 'asg-barracks', 20);
+  await page.mouse.click(asg.x, asg.y);
+  await page.getByTestId('card-set-desired-capacity').click();
   await page.getByTestId('aws-clock-step').click();
   await page.getByTestId('aws-clock-step').click();
   await page.waitForTimeout(450);

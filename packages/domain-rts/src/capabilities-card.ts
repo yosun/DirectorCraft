@@ -14,7 +14,7 @@ import type { OrderKind } from './capabilities-orders';
  * Keys are unique on every card page (the surface's keymap reports a second use of a key on one page as a conflict and the
  * second command then does nothing). Commands for different kinds of unit share a page, so two commands that can never be on the
  * card together still need different keys; the second one gets the next free key (`KeyAllocator`). The cure is a surface change
- * (conflicts by archetype), filed as request R3-1 in `docs/work-log/surface-requests-r3.md`.
+ * (conflicts by archetype), filed as request R3-1 in `.crew/surface-requests-r3.md`.
  */
 
 export type KeyStyle = 'mnemonic' | 'grid';
@@ -99,6 +99,8 @@ export const PAGES = {
   build: 'build',
   train: 'train',
   research: 'research',
+  /** Upgrades, transports and auto-cast switches: the root page has no free keys left (26 letters), so these live one page down. */
+  special: 'special',
 } as const;
 
 const costList = (cost: Readonly<Record<string, number>>): { resource: string; amount: number }[] => Object.entries(cost).map(([resource, amount]) => ({ resource, amount }));
@@ -140,6 +142,8 @@ interface OrderSpec {
   readonly card?: boolean;
   readonly irreversible?: string;
   readonly role: 'worker' | 'combat' | 'mobile' | 'armed' | 'all' | 'producer' | 'building' | 'hook-building';
+  /** Card page the order lives on; the root page when absent. */
+  readonly page?: string;
 }
 
 /** Orders that are not bound to a definition, in the order the right-click scan tries them (targets that mean something first, ground last). */
@@ -155,7 +159,7 @@ const GENERIC: readonly OrderSpec[] = [
   { id: 'hold', label: 'Hold position', slot: { row: 1, col: 1 }, keys: ['H'], tooltip: 'Stand still and fight only what comes into range.', role: 'combat' },
   { id: 'set-stance', label: 'Stance', slot: { row: 1, col: 2 }, keys: ['N', 'T'], tooltip: 'Choose how these units react to enemies: aggressive, defensive, hold or passive.', role: 'combat' },
   { id: 'return-cargo', label: 'Return cargo', slot: { row: 2, col: 0 }, keys: ['C'], tooltip: 'Carry what the workers hold to the nearest drop-off, then go back to work.', role: 'worker' },
-  { id: 'self-destruct', label: 'Self-destruct', slot: { row: 2, col: 2 }, keys: ['K'], tooltip: 'Destroy this unit or building at once. Nothing is refunded.', irreversible: 'Cannot be undone. This destroys the selected units or buildings for good, with no refund.', role: 'all' },
+  { id: 'self-destruct', label: 'Self-destruct', slot: { row: 1, col: 0 }, page: PAGES.special, keys: ['K'], tooltip: 'Destroy this unit or building at once. Nothing is refunded.', irreversible: 'Cannot be undone. This destroys the selected units or buildings for good, with no refund.', role: 'all' },
   { id: 'rally', label: 'Rally point', slot: { row: 0, col: 2 }, keys: ['Y', 'R'], tooltip: 'New units go to this spot. Aim at a resource and new workers harvest it.', target: 'map-point', alsoTargets: ['resource', 'own'], prompt: 'Click where new units should gather.', role: 'producer' },
   { id: 'cancel-train', label: 'Cancel last in queue', slot: { row: 1, col: 0 }, keys: ['X'], tooltip: 'Take the last item out of the production queue and get its cost back.', role: 'producer' },
   { id: 'cancel-build', label: 'Cancel construction', slot: { row: 1, col: 1 }, keys: ['Z', 'C'], tooltip: 'Stop building this and get everything back.', irreversible: 'Cannot be undone. The unfinished building is removed and its full cost is refunded.', role: 'building' },
@@ -182,6 +186,7 @@ const PAGE_SPECS: readonly { id: string; label: string; slot: Slot; keys: readon
   { id: PAGES.train, label: 'Train', slot: { row: 0, col: 0 }, keys: ['T'], tooltip: 'Open the list of units this building can train.' },
   { id: PAGES.research, label: 'Research', slot: { row: 0, col: 1 }, keys: ['U'], tooltip: 'Open the list of upgrades this building can research.' },
   { id: PAGES.build, label: 'Build', slot: { row: 1, col: 0 }, keys: ['B'], tooltip: 'Open the list of buildings a worker can raise.' },
+  { id: PAGES.special, label: 'Special', slot: { row: 2, col: 2 }, keys: ['J'], tooltip: 'Open the special commands of this selection: upgrade a building, load and unload transports, switch spells to auto-cast.' },
 ];
 
 /** The plan for one ruleset: every capability with its page, cell, key and card text, and the pages. Deterministic. */
@@ -217,13 +222,14 @@ export function planFor(rs: Ruleset): CardPlan {
   for (const g of GENERIC) {
     const archetypes = archetypesFor(g.role);
     if (archetypes.length === 0) continue;
-    const hotkey = g.card === false ? '' : keys.take(PAGES.root, g.slot, g.keys);
+    const page = g.page ?? PAGES.root;
+    const hotkey = g.card === false ? '' : keys.take(page, g.slot, g.keys);
     out.push({
       id: g.id,
       kind: g.id,
       label: g.label,
       archetypes,
-      page: PAGES.root,
+      page,
       slot: g.slot,
       hotkey,
       tooltip: g.tooltip,
@@ -277,22 +283,80 @@ export function planFor(rs: Ruleset): CardPlan {
   for (const f of rs.factions) {
     const workers = rs.units.filter((u) => u.faction === f.id && u.builds.length > 0).map((u) => u.id);
     const buildings = rs.buildings.filter((b) => b.faction === f.id);
+    const tiers = new Set(buildings.flatMap((b) => (b.upgradesTo ? [b.upgradesTo] : [])));
     for (const b of buildings) {
+      if (tiers.has(b.id)) continue; // a tier is reached by upgrading, never built from scratch
       const slot = BUILD_SLOT[b.role] ?? { row: 2, col: 1 };
       out.push(defItem(rs, 'build', b, `build-${b.id}`, `Build ${b.name}`, workers.filter((w) => (rs.units.find((u) => u.id === w)?.builds ?? []).includes(b.id)), PAGES.build, slot, keys.take(PAGES.build, slot, lettersOf(b.name)), `Raise ${withArticle(b.name)} with a worker. Then click the ground to place it.`));
     }
+    // one train or research button per unit or upgrade, for every building of a chain that offers it (a Keep trains what the Hall trained)
+    const planned = new Set<string>();
     for (const b of buildings) {
       for (const uid of b.produces) {
         const u = rs.units.find((x) => x.id === uid);
-        if (!u) continue;
+        if (!u || planned.has(uid)) continue;
+        planned.add(uid);
+        const producers = buildings.filter((x) => x.produces.includes(uid));
         const slot = TRAIN_SLOT[u.role] ?? { row: 2, col: 1 };
-        out.push(defItem(rs, 'train', u, `train-${u.id}`, `Train ${u.name}`, [b.id], PAGES.train, slot, keys.take(PAGES.train, slot, lettersOf(u.name)), `Train ${withArticle(u.name)}. It uses ${u.supply} ${rs.supply.name.toLowerCase()}${rs.hooks.some((h) => h.kind === 'larva-creep' && h.spawner === b.id) ? ' and one larva (the nest panel shows how many are ready)' : ''}.`));
+        out.push(defItem(rs, 'train', u, `train-${u.id}`, `Train ${u.name}`, producers.map((x) => x.id), PAGES.train, slot, keys.take(PAGES.train, slot, lettersOf(u.name)), `Train ${withArticle(u.name)}. It uses ${u.supply} ${rs.supply.name.toLowerCase()}${rs.hooks.some((h) => h.kind === 'larva-creep' && h.spawner === b.id) ? ' and one larva (the nest panel shows how many are ready)' : ''}.`));
       }
       b.researches.forEach((rid, i) => {
         const up = rs.upgrades.find((x) => x.id === rid) as UpgradeDef;
-        const slot: Slot = { row: 0, col: i % 3 };
-        out.push(upgradeItem(rs, up, b, slot, keys.take(PAGES.research, slot, lettersOf(up.name))));
+        if (planned.has(rid)) return;
+        planned.add(rid);
+        const slot: Slot = { row: Math.floor(i / 3), col: i % 3 };
+        out.push(upgradeItem(rs, up, buildings.filter((x) => x.researches.includes(rid)), slot, keys.take(PAGES.research, slot, lettersOf(up.name))));
       });
+    }
+    // ---- building tiers: one upgrade button on the root page of the building that has one
+    for (const b of buildings) {
+      const target = b.upgradesTo ? buildings.find((x) => x.id === b.upgradesTo) : undefined;
+      if (!target) continue;
+      const slot: Slot = { row: 0, col: 0 };
+      out.push({
+        id: `upgrade-${target.id}`,
+        kind: 'upgrade',
+        label: `Upgrade to ${target.name}`,
+        def: target.id,
+        faction: f.id,
+        archetypes: [b.id],
+        page: PAGES.special,
+        slot,
+        hotkey: keys.take(PAGES.special, slot, lettersOf(target.name)),
+        tooltip: `Turn this ${b.name} into ${withArticle(target.name)} where it stands. It stays alive and keeps working, but it joins the production queue: items queued before it finish first, and items queued after it wait until the upgrade is done. Cancel it in the queue to get the cost back.`,
+        cost: costList(target.cost),
+        time: target.buildTicks,
+        requires: target.requires,
+        queueable: false,
+        card: true,
+        icon: iconOf(rs.id, f.id, b.role),
+      });
+    }
+  }
+
+  // ---- transports: the ground units that can be carried load into a transport, a transport unloads
+  const transports = rs.units.filter((u) => u.carryCapacity > 0);
+  if (transports.length > 0) {
+    const carried = rs.units.filter((u) => u.layer === 'ground' && u.carryCapacity === 0).map((u) => u.id);
+    const ids = transports.map((u) => u.id);
+    const loadSlot: Slot = { row: 0, col: 0 };
+    out.push({ id: 'load', kind: 'load', label: 'Load into a transport', archetypes: carried, page: PAGES.special, slot: loadSlot, hotkey: keys.take(PAGES.special, loadSlot, ['L', 'O']), tooltip: 'Walk to a transport of yours and climb aboard, as far as it has room. Only ground units can be carried.', target: 'own', prompt: 'Click a transport to board.', cost: [], requires: [], queueable: false, card: true, icon: `${rs.id}/order/load` });
+    const unloadSlot: Slot = { row: 0, col: 0 };
+    out.push({ id: 'unload', kind: 'unload', label: 'Unload at a spot', archetypes: ids, page: PAGES.special, slot: unloadSlot, hotkey: keys.take(PAGES.special, unloadSlot, ['U', 'N']), tooltip: 'Go to a spot and put the passengers down on open ground. The spot must be land they can walk on.', target: 'map-point', prompt: 'Click dry land to unload on.', cost: [], requires: [], queueable: false, card: true, icon: `${rs.id}/order/unload` });
+    const hereSlot: Slot = { row: 0, col: 1 };
+    out.push({ id: 'unload-here', kind: 'unload', label: 'Unload here', def: 'here', archetypes: ids, page: PAGES.special, slot: hereSlot, hotkey: keys.take(PAGES.special, hereSlot, ['H', 'E']), tooltip: 'Put the passengers down on open ground next to the transport, within three tiles. A ship at sea has no ground to land them on.', cost: [], requires: [], queueable: false, card: true, icon: `${rs.id}/order/unload` });
+  }
+
+  // ---- auto-cast: one switch per spell that can be cast on its own
+  for (const f of rs.factions) {
+    for (const u of rs.units.filter((x) => x.faction === f.id && x.spells.length > 0)) {
+      u.spells
+        .map((sid) => rs.spells.find((x) => x.id === sid) as SpellDef)
+        .filter((s) => s.target === 'unit' && (s.effect.kind === 'heal' || s.effect.kind === 'damage'))
+        .forEach((s, i) => {
+          const slot: Slot = { row: 0, col: 1 + (i % 2) };
+          out.push({ id: `autocast-${s.id}`, kind: 'autocast', label: `Auto-cast ${s.name}`, def: s.id, faction: f.id, archetypes: [u.id], page: PAGES.special, slot, hotkey: keys.take(PAGES.special, slot, ['V', ...lettersOf(s.name)]), tooltip: `Switch on or off: ${u.name} casts ${s.name} by itself when it is idle and ${s.effect.kind === 'heal' ? 'a friend nearby is hurt' : 'an enemy is in range'}. Casting it by hand still works.`, cost: [], requires: [], queueable: false, card: true, icon: iconOf(rs.id, f.id, u.role) });
+        });
     }
   }
   const used = new Set(out.map((i) => i.page));
@@ -321,14 +385,14 @@ function defItem(rs: Ruleset, kind: 'build' | 'train', d: BuildingDef | UnitDef,
   };
 }
 
-function upgradeItem(rs: Ruleset, up: UpgradeDef, at: BuildingDef, slot: Slot, hotkey: string): PlanItem {
+function upgradeItem(rs: Ruleset, up: UpgradeDef, at: readonly BuildingDef[], slot: Slot, hotkey: string): PlanItem {
   return {
     id: `research-${up.id}`,
     kind: 'research',
     label: `Research ${up.name}`,
     def: up.id,
     faction: up.faction,
-    archetypes: [at.id],
+    archetypes: at.map((b) => b.id),
     page: PAGES.research,
     slot,
     hotkey,
@@ -338,7 +402,7 @@ function upgradeItem(rs: Ruleset, up: UpgradeDef, at: BuildingDef, slot: Slot, h
     requires: up.requires,
     queueable: false,
     card: true,
-    icon: iconOf(rs.id, up.faction, at.role),
+    icon: iconOf(rs.id, up.faction, (at[0] as BuildingDef).role),
   };
 }
 

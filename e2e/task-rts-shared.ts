@@ -40,7 +40,7 @@ import {
  * Real pointer and keyboard input only (`page.mouse`, `page.keyboard`); controls are found by visible text, role or label; `window.__dc`
  * is read for assertions and never called to act. `scripts/check-no-driving.mjs` scans this file as it scans the specs.
  *
- * The RTS task list (derived from `docs/rts/plan.md` section 2, the feature floor, and the F1 and H3 real-browser checks):
+ * The RTS task list (derived from `.crew/rts/plan.md` section 2, the feature floor, and the F1 and H3 real-browser checks):
  *   1  start a skirmish from the setup dialog
  *   2  select: click, Shift-click, box, double-click the same type
  *   3  control groups: Ctrl+N then N, Shift+N adds, double-tap centres the camera
@@ -110,7 +110,12 @@ async function boxWorkers(page: Page, l: Layout) {
 }
 /** Click on empty ground: clears the selection and puts keyboard focus on the map. */
 async function clickGround(page: Page, w: [number, number] = GROUND) {
-  await clickAtWorld(page, w);
+  // A unit may be standing on the point (a builder that finished nearby): try a few other bare points before giving up.
+  for (const spot of [w, GROUND2, [w[0] - 3, w[1] + 3], [w[0] + 3, w[1] - 3]] as [number, number][]) {
+    await clickAtWorld(page, spot);
+    await page.waitForTimeout(250);
+    if ((await selectionOf(page)).length === 0) return;
+  }
   await expect.poll(() => selectionOf(page)).toEqual([]);
 }
 /** Back to the first page of the card (Esc is the card's Back key while a page is open). */

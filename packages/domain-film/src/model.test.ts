@@ -2,12 +2,12 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { createCore, createCounterIds, createManualClock, createMemoryStore, type Core, type EventStore, type JournalEvent } from '@directorcraft/core';
 import golden from './fixtures/golden-journal-v1.json';
-import { filmBase, filmState, shotProvider } from './film';
+import { filmBase, filmState, shotProvider, shotProviderWithDelete } from './film';
 import { advance, atEnd, stepTime } from './playback';
-import { cameraView, DEFAULT_CAMERA, directorView, fitCamera, scenePlayer } from './player';
+import { autoKey, cameraView, DEFAULT_CAMERA, DEFAULT_DIRECTOR_RIG, directorView, fitCamera, scenePlayer } from './player';
 import { reasons } from './reasons';
 import { parseMove } from './shortcuts';
-import { FLOOR, MARKS, MAX_PERFORMERS, performerPositionAt, positionAt, quantisePoint, samplePath, type FilmState } from './shot';
+import { ADDED_COLORS, appearanceFor, FLOOR, HAIR_COLORS, MARKS, MAX_PERFORMERS, SKIN_TONES, performerPositionAt, positionAt, quantisePoint, samplePath, type FilmState } from './shot';
 
 const mk = (store: EventStore = createMemoryStore()) => createCore({ registrations: [filmBase()], clock: createManualClock(0), ids: createCounterIds(), store });
 const st = (c: Core): FilmState => filmState(c.view());
@@ -616,7 +616,7 @@ describe('camera frame and director inset (view state)', () => {
     const core = mk();
     const h = core.probe.hash();
     directorView.reset();
-    expect(directorView.get()).toEqual({ visible: true, corner: 'bottom-right' });
+    expect(directorView.get()).toEqual({ visible: true, corner: 'bottom-right', rig: DEFAULT_DIRECTOR_RIG });
     directorView.setVisible(false);
     expect(directorView.get().visible).toBe(false);
     const seen = new Set<string>();
@@ -625,5 +625,122 @@ describe('camera frame and director inset (view state)', () => {
     expect(directorView.get().corner).toBe('bottom-right');
     directorView.reset();
     expect(core.probe.hash()).toBe(h);
+  });
+  it('the director camera object moves and aims within bounds, resets, and authors nothing', () => {
+    const core = mk();
+    const h = core.probe.hash();
+    directorView.reset();
+    directorView.setRig({ x: 4, z: 9, targetX: 1, targetZ: 2 });
+    expect(directorView.get().rig).toMatchObject({ x: 4, z: 9, targetX: 1, targetZ: 2, height: DEFAULT_DIRECTOR_RIG.height });
+    directorView.setRig({ x: 1e6, z: -1e6, height: 99, targetX: 1e6, targetZ: -1e6 });
+    const r = directorView.get().rig;
+    expect(r.x).toBeLessThanOrEqual(FLOOR.x1 + 8);
+    expect(r.z).toBeGreaterThanOrEqual(FLOOR.y0 - 8);
+    expect(r.height).toBe(8);
+    expect(r.targetX).toBe(FLOOR.x1);
+    expect(r.targetZ).toBe(FLOOR.y0);
+    directorView.resetRig();
+    expect(directorView.get().rig).toEqual(DEFAULT_DIRECTOR_RIG);
+    expect(core.probe.hash()).toBe(h);
+  });
+  it('the four original performers differ in skin tone, and added performers cycle through the skin tones and hair colours', () => {
+    const originals = ['perf-1', 'perf-2', 'perf-3', 'perf-4'].map((id) => appearanceFor(id, '#000000'));
+    expect(new Set(originals.map((o) => o.skin)).size).toBe(4);
+    expect(new Set(originals.map((o) => o.hair)).size).toBe(4);
+    const added = ADDED_COLORS.map((c, i) => appearanceFor(`cmd-${i}:performer`, c));
+    expect(new Set(added.map((a) => a.skin)).size).toBeGreaterThanOrEqual(4);
+    for (const a of [...originals, ...added]) {
+      expect(SKIN_TONES as readonly string[]).toContain(a.skin);
+      expect(HAIR_COLORS as readonly string[]).toContain(a.hair);
+    }
+    expect(appearanceFor('cmd-9:performer', '#123456')).toEqual(appearanceFor('cmd-9:performer', '#123456'));
+  });
+  it('a move with no duration fills the shot, so a longer shot gets a longer move (a 4 s shot still gives 4)', () => {
+    const core = mk();
+    const lastTime = (c: Core, pid: string) => (st(c).cues[pid] ?? []).at(-1)?.time;
+    expect(core.dispatch({ ...move(markB, G, {}), commandId: 'long-default-4' }).ok).toBe(true);
+    expect(lastTime(core, 'perf-1')).toBe(4);
+    const long = mk();
+    expect(long.dispatch({ ...cmd('set-shot-length', [], { seconds: 12 }), commandId: 'len12' }).ok).toBe(true);
+    expect(long.dispatch({ ...move(markB, G, {}), commandId: 'mv-fill' }).ok).toBe(true);
+    expect(lastTime(long, 'perf-1')).toBe(12);
+    // an explicit duration is kept
+    expect(long.dispatch({ ...move(markB, G, { duration: 6 }), commandId: 'mv-6' }).ok).toBe(true);
+    expect(lastTime(long, 'perf-1')).toBe(6);
+  });
+  describe('auto keyframe', () => {
+    const pathAt = (c: Core, pid: string, t: number) => performerPositionAt(st(c), pid, t);
+    const cueTimes = (c: Core, pid: string) => (st(c).cues[pid] ?? []).map((q) => q.time);
+    const withClock = (t: number | null, f: () => void) => {
+      const prev = autoKey.clock;
+      const on = autoKey.get();
+      autoKey.clock = t === null ? null : () => t;
+      try {
+        f();
+      } finally {
+        autoKey.clock = prev;
+        autoKey.set(on);
+      }
+    };
+
+    it('a send with the playhead past 0 keys the performer at the playhead and keeps the rest of the path; undo restores it', () => {
+      const core = mk();
+      expect(core.dispatch({ ...move(markB, ['perf-1']), commandId: 'ak-mv' }).ok).toBe(true);
+      const before = cueTimes(core, 'perf-1');
+      const hash = core.probe.hash();
+      withClock(2.02, () => {
+        autoKey.set(true);
+        const r = core.dispatch({ commandId: 'ak-send', domain: 'film', capability: 'move', entityIds: ['perf-1'], target: at(3, 3), args: {} });
+        expect(r.ok).toBe(true);
+      });
+      expect(cueTimes(core, 'perf-1')).toEqual([0, 2, 4]);
+      expect(pathAt(core, 'perf-1', 2)).toEqual({ x: 3, y: 3 });
+      expect(before).toEqual([0, 4]);
+      expect(core.undo('ak-undo', 'ak-send').ok).toBe(true);
+      expect(core.probe.hash()).toBe(hash);
+    });
+
+    it('a send on an existing keyframe time moves that keyframe; at 0, with it switched off, with no stage, or with a duration, the move fills the shot as before', () => {
+      const core = mk();
+      core.dispatch({ ...move(markB, ['perf-1']), commandId: 'ak2-mv' });
+      withClock(4, () => {
+        autoKey.set(true);
+        expect(core.dispatch({ commandId: 'ak2-end', domain: 'film', capability: 'move', entityIds: ['perf-1'], target: at(1, 1), args: {} }).ok).toBe(true);
+      });
+      expect(cueTimes(core, 'perf-1')).toEqual([0, 4]);
+      expect(pathAt(core, 'perf-1', 4)).toEqual({ x: 1, y: 1 });
+      const fills = (label: string, t: number | null, on: boolean, args: object = {}) => {
+        const c = mk();
+        withClock(t, () => {
+          autoKey.set(on);
+          expect(c.dispatch({ commandId: `ak3-${label}`, domain: 'film', capability: 'move', entityIds: ['perf-1'], target: markB, args }).ok).toBe(true);
+        });
+        return cueTimes(c, 'perf-1');
+      };
+      expect(fills('zero', 0, true)).toEqual([0, 4]);
+      expect(fills('off', 2, false)).toEqual([0, 4]);
+      expect(fills('nostage', null, true)).toEqual([0, 4]);
+      expect(fills('duration', 2, true, { duration: 3 })).toEqual([0, 3]);
+    });
+
+    it('a group keeps its formation, and the timeline can add a keyframe where the performers already are', () => {
+      const core = mk();
+      core.dispatch({ ...move(markB, G), commandId: 'ak4-mv' });
+      const here = G.map((id) => pathAt(core, id, 2));
+      const make = (shotProviderWithDelete as unknown as { addKeyframe(v: ReturnType<Core['view']>, a: { trackIds: string[]; time: number }): Record<string, unknown> }).addKeyframe;
+      const cmd = make(core.view(), { trackIds: G, time: 2 });
+      expect(cmd['capability']).toBe('place-at-playhead');
+      expect(cmd['shotTime']).toBe(2);
+      expect(core.dispatch({ commandId: 'ak4-add', ...(cmd as object) } as never).ok).toBe(true);
+      G.forEach((id, i) => {
+        expect(cueTimes(core, id)).toEqual([0, 2, 4]);
+        const p = pathAt(core, id, 2);
+        expect(Math.abs(p.x - (here[i] as { x: number }).x)).toBeLessThan(0.06);
+        expect(Math.abs(p.y - (here[i] as { y: number }).y)).toBeLessThan(0.06);
+      });
+      // a second keyframe at the same time is refused with the reason
+      const again = core.dispatch({ commandId: 'ak4-again', ...(make(core.view(), { trackIds: ['perf-1'], time: 2 }) as object) } as never);
+      expect(again.ok).toBe(false);
+    });
   });
 });

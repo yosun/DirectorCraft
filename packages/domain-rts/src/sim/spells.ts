@@ -1,5 +1,5 @@
 import type { SpellDef } from '../ruleset';
-import { canTarget, dealDamage, entitiesWithin, hurts, targetGrid } from './combat-damage';
+import { canTarget, dealDamage, detectsOf, entitiesWithin, hurts, targetGrid } from './combat-damage';
 import type { SystemContext } from './context';
 import { emit, freeTilesNear, recomputeSupply, spawnUnit } from './entities';
 import { TILE, dist, fdiv } from './fixed';
@@ -23,7 +23,9 @@ import { applyStatus, expireStatus, recomputeStats } from './tech';
  *    and again when it ends.
  *  - Buff effects with a negative `add` are harmful: they hit enemies. Positive ones help the caster's team. The same spell
  *    cast again refreshes the duration; different spells add up.
- *  - Auto-cast: `data.auto` lists spell ids an idle caster casts on its own (heal on a hurt friend, damage on an enemy in range).
+ *  - Auto-cast: `data.auto` lists spell ids an idle caster casts on its own (heal on a hurt friend, damage on an enemy in range). A
+ *    new caster starts with the spells whose definition says `autoCast` (entities.ts `spawnUnit`); the `cast` command with `auto` toggles it.
+ *  - Invisibility is the `invisible` status; a reveal or a detection circle (`state.ext.detects`, no map shown) exposes it to the other team.
  *
  * Entity `data` keys: `cs` tick the windup began, `auto` auto-cast list, `summoned` 1 and `life` expiry tick for summons.
  */
@@ -98,6 +100,16 @@ function applyEffect(ctx: SystemContext, caster: Entity, spell: SpellDef, t: Ent
       const r: Reveal = { p: caster.owner, x: fdiv(px, TILE), y: fdiv(py, TILE), r: fx.radiusTiles, until: tick + fx.durationTicks };
       applyCircle(state, r.p, r.x, r.y, r.r, 1);
       setExt(state, 'reveals', [...revealsOf(state), r]);
+      return;
+    }
+    case 'invisibility': {
+      const v = t ?? caster;
+      if (v.kind === 'unit' && v.hp > 0) applyStatus(state, rx, v, { id: 'invisible', expires: tick + fx.durationTicks, source: caster.id, data: {} });
+      return;
+    }
+    case 'detection': {
+      const r: Reveal = { p: caster.owner, x: fdiv(px, TILE), y: fdiv(py, TILE), r: fx.radiusTiles, until: tick + fx.durationTicks };
+      setExt(state, 'detects', [...detectsOf(state), r]);
     }
   }
 }
@@ -183,6 +195,14 @@ export function spellsSystem(ctx: SystemContext): void {
       if (e.data.cs !== undefined && o?.type !== 'cast') delete e.data.cs;
       if (o && o.type === 'cast') castStep(ctx, e, o);
       else if (e.data.auto !== undefined) autoCast(ctx, e);
+    }
+  }
+  const dt = detectsOf(state);
+  if (dt.length > 0) {
+    const keep = dt.filter((r) => r.until > tick);
+    if (keep.length !== dt.length) {
+      if (keep.length === 0) delete state.ext.detects;
+      else setExt(state, 'detects', keep);
     }
   }
   const rv = revealsOf(state);

@@ -47,6 +47,18 @@ export const REASONS = {
   'bad-rally-target': 'The rally point cannot be that.',
   'nothing-to-repair': 'Nothing to repair.',
   'cannot-repair': 'These units cannot repair.',
+  'no-upgrade': 'This building has no upgrade.',
+  'already-upgrading': 'This building is already being upgraded.',
+  // transports
+  'not-a-transport': 'That is not a transport.',
+  'cannot-be-carried': 'Only ground units can be carried.',
+  'transport-full': 'The transport has no room left.',
+  'transport-empty': 'Nothing is inside the transport.',
+  'not-in-transport': 'That unit is not inside this transport.',
+  'cannot-unload-there': 'Units can only be put down on open ground that they can walk on. Pick dry land the transport can reach.',
+  'cannot-reach-transport': 'The units cannot walk to the transport. Move it next to the shore or onto land first.',
+  'cannot-reach-spot': 'The transport cannot get near that spot.',
+  'inside-transport': 'That unit is inside a transport. Unload it first.',
   // placement
   'out-of-bounds': 'That spot is off the map.',
   'terrain-blocked': 'You cannot build on this terrain.',

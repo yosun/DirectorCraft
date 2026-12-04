@@ -14,6 +14,19 @@ describe('DirectorSurface (fixture domain)', () => {
     expect(screen.getByTestId('shortcuts-label').textContent).toContain('Command shortcuts');
   });
 
+  it('lets an operator narrow a group from the shared selection bay without issuing an order', () => {
+    const core = mk();
+    const vs = createSurfaceViewState('fx');
+    render(<DirectorSurface core={core} theme="neutral" viewState={vs} initialSelection={['u1', 'u2', 'u3']} />);
+    expect(screen.getByRole('heading', { name: '3 selected' })).toBeTruthy();
+    fireEvent.click(screen.getByTestId('selection-cell-u1'), { shiftKey: true });
+    expect(vs.get().selection).toEqual(['u2', 'u3']);
+    fireEvent.click(screen.getByTestId('selection-cell-u3'));
+    expect(vs.get().selection).toEqual(['u3']);
+    expect(screen.getByTestId('inspector').dataset.entityId).toBe('u3');
+    expect(core.probe.stats().commandsAccepted).toBe(0);
+  });
+
   it('theme switch keeps selection and active work (state lives above the theme)', () => {
     const core = mk();
     const vs = createSurfaceViewState('fx');

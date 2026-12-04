@@ -104,3 +104,84 @@ describe('the opt-in policy and the add-on agree (F-07)', () => {
     expect(connectAllows(csp, 'https://fal.run/x', page)).toBe(false);
   });
 });
+
+// ------------------------------------------------------------------------------------------------------------- accounts (opt-in preview)
+import { accountAdditions, accountCspPlugin, accountPreviewCsp, ACCOUNT_STATIC_ORIGINS, clerkHostOf } from './csp';
+
+// A publishable key is `pk_test_` + base64 of "<frontend host>$". This one is made up for the test.
+const KEY = `pk_test_${btoa('example-host-12.clerk.accounts.dev$')}`;
+const HOST = 'example-host-12.clerk.accounts.dev';
+
+describe('CSP: accounts', () => {
+  it('the deployed policy is byte-identical to what it was before accounts existed, and still opens nothing for sign-in or payment', () => {
+    // The literal below is the policy as shipped before this change (infra/hosting.config.json, owner decision G-RTS-90).
+    expect(DEPLOYED_CSP).toBe(
+      "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' blob:; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests",
+    );
+    const found = JSON.stringify(infra).match(/"contentSecurityPolicy":"([^"]+)"/)?.[1];
+    expect(found).toBe(DEPLOYED_CSP);
+    expect(DEPLOYED_CSP).not.toMatch(/clerk|stripe|cloudflare|fal\./i);
+  });
+
+  it('the policy in infra/hosting.config.json carries no account origin, and the accounts switch is off', () => {
+    // The file also holds the platform backend section (secret names such as STRIPE_SECRET_KEY), so only the header settings are scanned.
+    const headers = infra['securityHeaders'] as Record<string, unknown>;
+    expect(JSON.stringify(headers.contentSecurityPolicy)).not.toMatch(/clerk|stripe|cloudflare/i);
+    expect(headers.accounts).toBe(false);
+    expect(headers.clerkFrontendHost).toBe('');
+  });
+
+  it('without the flag the account plugin adds nothing, and the build config picks it only for DC_ALLOW_ACCOUNTS=1', () => {
+    expect(html(accountCspPlugin(false, KEY))).toBeUndefined();
+    const cfg = readFileSync(resolve(repo, 'apps/host/vite.config.ts'), 'utf8');
+    expect(cfg).toMatch(/process\.env\.DC_ALLOW_ACCOUNTS === '1' \? accountCspPlugin\(true, process\.env\.VITE_CLERK_PUBLISHABLE_KEY\) : falCspPlugin\(process\.env\.DC_ALLOW_FAL === '1'\)/);
+  });
+
+  it('the page source still carries no policy of its own', () => {
+    expect(readFileSync(resolve(repo, 'apps/host/index.html'), 'utf8')).not.toMatch(/Content-Security-Policy/i);
+  });
+
+  it('reads the sign-in host out of a publishable key, and refuses anything else', () => {
+    expect(clerkHostOf(KEY)).toBe(HOST);
+    for (const bad of [undefined, '', 'sk_test_abcdefghijklmnop', 'pk_test_!!!', `pk_test_${btoa('not a host$')}`]) expect(clerkHostOf(bad), String(bad)).toBeUndefined();
+  });
+
+  it('with the flag the page gets one meta policy: the deployed one plus the listed origins, and nothing else changes', () => {
+    const tags = html(accountCspPlugin(true, KEY)) as { tag: string; attrs: Record<string, string> }[];
+    expect(tags).toHaveLength(1);
+    expect(tags[0]!.attrs.content).toBe(accountPreviewCsp(DEPLOYED_CSP, HOST));
+    const base = parsePolicy(DEPLOYED_CSP);
+    const acc = parsePolicy(accountPreviewCsp(DEPLOYED_CSP, HOST));
+    const added = accountAdditions(HOST);
+    for (const [name, sources] of base) {
+      if (name === 'frame-ancestors' || name === 'upgrade-insecure-requests') continue;
+      if (added.has(name)) expect(acc.get(name), name).toEqual([...sources, ...added.get(name)!]);
+      else expect(acc.get(name), name).toEqual(sources);
+    }
+    // frame-src had no rule of its own: it keeps what default-src gave it and adds Cloudflare's check frame
+    expect(acc.get('frame-src')).toEqual(["'self'", 'https://challenges.cloudflare.com']);
+    expect(acc.has('frame-ancestors')).toBe(false);
+    expect([...added.keys()].sort()).toEqual(['connect-src', 'frame-src', 'img-src', 'script-src']);
+    expect(Object.keys(ACCOUNT_STATIC_ORIGINS).sort()).toEqual(['connect-src', 'frame-src', 'img-src', 'script-src']);
+  });
+
+  it('opens the sign-in host for scripts and calls, fal media for downloads, and still blocks everything else (no Stripe: checkout is a redirect)', () => {
+    const p = accountPreviewCsp(DEPLOYED_CSP, HOST);
+    const page = 'http://localhost:4173/';
+    expect(connectAllows(p, `https://${HOST}/v1/client`, page)).toBe(true);
+    expect(connectAllows(p, 'https://v3.fal.media/files/a.png', page)).toBe(true);
+    expect(connectAllows(p, 'https://abc.client.protect.clerk.com:8443/x', page)).toBe(true);
+    expect(connectAllows(p, 'https://queue.fal.run/x', page)).toBe(false); // the server holds the key; the page never calls fal's queue
+    expect(connectAllows(p, 'https://api.stripe.com/x', page)).toBe(false);
+    expect(connectAllows(p, 'https://js.stripe.com/x', page)).toBe(false);
+    expect(connectAllows(p, 'https://evil.example/', page)).toBe(false);
+    const d = parsePolicy(p);
+    expect(d.get('script-src')).toContain(`https://${HOST}`);
+    expect(d.get('script-src')).not.toContain("'unsafe-inline'");
+    expect(d.get('script-src')).not.toContain("'unsafe-eval'");
+  });
+
+  it('without a publishable key the policy still carries the fixed origins but no sign-in host', () => {
+    expect(parsePolicy(accountPreviewCsp(DEPLOYED_CSP, undefined)).get('script-src')).toEqual(["'self'", ...ACCOUNT_STATIC_ORIGINS['script-src']!]);
+  });
+});

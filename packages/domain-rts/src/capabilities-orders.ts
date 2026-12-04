@@ -34,6 +34,10 @@ export type OrderKind =
   | 'cast'
   | 'liftoff'
   | 'land'
+  | 'upgrade'
+  | 'load'
+  | 'unload'
+  | 'autocast'
   | 'resign';
 
 export interface OrderTarget {
@@ -55,6 +59,8 @@ export interface OrderInput {
   readonly view: StateView;
   /** Definition the capability is bound to: a unit to train, a building to build, an upgrade, a spell. */
   readonly def?: string;
+  /** The live engine, for the orders that need a position the thin core entities do not carry ("unload here"). */
+  readonly engine?: EngineState | undefined;
   readonly ruleset: Ruleset;
 }
 
@@ -68,7 +74,9 @@ const numericIds = (ids: readonly string[], prefixes: string): number[] => {
     const n = engineIdOf(k);
     if (n !== null) out.push(n);
   }
-  return out.slice(0, MAX_IDS);
+  // G-RTS-74: the core sorts the selection as strings ("u10" before "u2") and loses the order it was made in. The engine gets the ids in
+  // numeric order, lowest first, so "the first unit" of an order is the oldest one and never depends on how the strings sort.
+  return out.sort((a, b) => a - b).slice(0, MAX_IDS);
 };
 
 /** Core entity props written at sync: `kind`, `owner`, `defId`. */
@@ -175,9 +183,43 @@ export function toEngineCommands(i: OrderInput): EngineCommand[] | DomainReasonC
       const def = i.ruleset.buildings.find((d) => d.id === propsOf(i.view, key).defId);
       return make({ ...base, type: 'land', building: b, tx: tx - Math.floor((def?.footprint.w ?? 1) / 2), ty: ty - Math.floor((def?.footprint.h ?? 1) / 2) });
     }
+    case 'upgrade':
+      return buildings.length ? buildings.map((b) => ({ ...base, type: 'upgrade', building: b }) as EngineCommand) : 'no-producer';
+    case 'load': {
+      const t = targetId();
+      if (t === null) return 'no-target';
+      return units.length ? make({ ...base, type: 'load', ids: units, target: t }) : 'nothing-to-do';
+    }
+    case 'unload': {
+      if (units.length === 0) return 'nothing-to-do';
+      const passenger = typeof i.args.unit === 'string' ? engineIdOf(i.args.unit) : null;
+      // "here" (and one passenger at a time from the panel) puts them down beside the transport
+      if (i.def === 'here' || passenger !== null) {
+        const ship = i.engine?.entities[units[0] as number];
+        if (!ship) return 'no-target';
+        return make({ ...base, type: 'unload', ids: units, x: ship.x, y: ship.y, unit: passenger ?? 0 });
+      }
+      const p = point();
+      if (!p) return 'no-target';
+      return make({ ...base, type: 'unload', ids: units, x: p.x, y: p.y, unit: 0 });
+    }
+    case 'autocast': {
+      if (!i.def) return 'bad-target';
+      return units.length ? make({ ...base, type: 'cast', ids: units, spell: i.def, target: 0, x: 0, y: 0, queue: false, auto: i.args.on !== false }) : 'nothing-to-do';
+    }
     case 'resign':
       return make({ ...base, type: 'custom', name: 'resign', ids: [], queue: false, data: {} });
   }
+}
+
+/** What the auto-cast switch should do now: off when every selected caster has the spell on, on otherwise (journaled, so a replay does not look). */
+export function nextAutoState(state: EngineState, keys: readonly string[], spell: string): boolean {
+  const casters = keys.flatMap((k) => {
+    const id = engineIdOf(k);
+    const e = id === null ? undefined : state.entities[id];
+    return e ? [e] : [];
+  });
+  return !(casters.length > 0 && casters.every((e) => Array.isArray(e.data.auto) && e.data.auto.includes(spell)));
 }
 
 /**

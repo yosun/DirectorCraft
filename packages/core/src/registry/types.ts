@@ -177,6 +177,11 @@ export interface CapabilityRegistration<A = unknown> {
    * Display only: undo itself is decided by `undo`.
    */
   readonly irreversible?: string;
+  /**
+   * Optional: how far this command really goes in this build (`implemented`, `simulated`, `read-only`, `unsupported`) and one sentence saying so.
+   * Display only: the surface shows it on the command card.
+   */
+  readonly support?: { readonly level: 'implemented' | 'simulated' | 'read-only' | 'unsupported'; readonly text: string };
   /** `false` keeps the capability off the surface's Commands card. It stays dispatchable from panels, right-click and typed input. */
   readonly card?: false;
   /** Command-card arming: after choosing the card, the surface asks for these before issuing (e.g. click a stage point). */

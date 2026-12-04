@@ -62,6 +62,35 @@ function AlertBridge({ rt, api }: { rt: RtsRuntime; api: SurfaceApi }): null {
 }
 
 /**
+ * A building that became its upgrade is a new thin core entity (the archetype is part of it, see `syncEntityEffects`), and removing the
+ * old one drops it from the selection. This puts it back: when a selected building morphs, it is selected again as soon as its
+ * successor exists, so the player keeps the building and sees its next card. Renders nothing.
+ */
+function MorphBridge({ rt, api }: { rt: RtsRuntime; api: SurfaceApi }): null {
+  const waiting = useRef(new Set<string>());
+  const ref = useRef(api);
+  ref.current = api;
+  useEffect(
+    () =>
+      rt.view.subscribeEvents((ev) => {
+        if (ev.type !== 'custom' || ev.name !== 'morph') return;
+        const key = `b${String(ev.data.id)}`;
+        if (ref.current.selection.includes(key)) waiting.current.add(key);
+      }),
+    [rt],
+  );
+  useEffect(() => {
+    for (const key of [...waiting.current]) {
+      if (api.selection.includes(key)) continue;
+      if (!api.view.entity(key)) continue; // between the removal and the new entity
+      waiting.current.delete(key);
+      api.select([...api.selection, key]);
+    }
+  });
+  return null;
+}
+
+/**
  * Is the surface's help dialog on screen? The help is the surface's own view state and it offers no hook for a domain, so this reads the page:
  * the dialog has a fixed test id. The first-run help opens by itself, over the setup, and a first-time player reads it while the game would
  * otherwise run (F-10).
@@ -106,6 +135,7 @@ export function ControlsPanel({ deps, api }: { deps: PanelDeps; api: SurfaceApi 
   return (
     <div data-testid="rts-controls-panel" data-status={status.kind} data-diverged={String(status.diverged)}>
       <AlertBridge rt={rt} api={api} />
+      <MorphBridge rt={rt} api={api} />
       <FlowBridge rt={rt} api={api} />
       {status.kind === 'idle' ? (
         <p className="dc-dim" data-testid="rts-no-game">
@@ -162,6 +192,9 @@ export function SelectionDetail({ deps, api }: { deps: PanelDeps; api: SurfaceAp
       onSelectOnly={(k) => api.select([k])}
       onRemove={(k) => api.select(sel.filter((x) => x !== k))}
       onSelectType={(defId) => api.select(sel.filter((k) => api.view.entity(k)?.archetype === defId))}
+      onUnloadUnit={(ship, unit) => void send(api, 'unload', [ship], { unit })}
+      onToggleAuto={(unit, spell, on) => void send(api, `autocast-${spell}`, [unit], { on })}
+      onCancelUpgrade={(b) => void send(api, 'cancel-train', [b], { index: deps.rt.state().entities[Number(b.slice(1))]?.queue.findIndex((q) => q.kind === 'upgrade') ?? -1 })}
     />
   );
 }
@@ -179,8 +212,6 @@ export function ProductionSide({ deps, api }: { deps: PanelDeps; api: SurfaceApi
 }
 
 // ------------------------------------------------------------------------------------------------------------------- overlays
-
-const fieldStyle = { display: 'grid', gap: 2, margin: '6px 0' } as const;
 
 export function SkirmishSetup({ deps, api, close }: { deps: PanelDeps } & SurfaceOverlayProps): ReactElement {
   const { ruleset } = deps;
@@ -207,24 +238,26 @@ export function SkirmishSetup({ deps, api, close }: { deps: PanelDeps } & Surfac
   };
   return (
     <form
+      className="rts-setup"
       data-testid="rts-skirmish-setup"
       onSubmit={(e) => {
         e.preventDefault();
         start();
       }}
     >
-      <p className="dc-dim">Set up a game against the computer. {ruleset.name}.</p>
-      <label style={fieldStyle} htmlFor={`${id}-faction`}>
-        Your faction
-        <select id={`${id}-faction`} value={faction} onChange={(e) => setFaction(e.target.value)}>
+      <p className="rts-setup-intro"><strong>{ruleset.name}</strong><span>Set up a game against the computer.</span></p>
+      <div className="rts-setup-field rts-setup-faction">
+        <label htmlFor={`${id}-faction`}>Your faction</label>
+        <select id={`${id}-faction`} aria-describedby={`${id}-faction-info`} value={faction} onChange={(e) => setFaction(e.target.value)}>
           {ruleset.factions.map((f) => (
             <option key={f.id} value={f.id}>
-              {f.name}: {f.blurb}
+              {f.name}
             </option>
           ))}
         </select>
-      </label>
-      <label style={fieldStyle} htmlFor={`${id}-opp`}>
+        <small id={`${id}-faction-info`}>{ruleset.factions.find((f) => f.id === faction)?.blurb}</small>
+      </div>
+      <label className="rts-setup-field" htmlFor={`${id}-opp`}>
         Opponent faction
         <select id={`${id}-opp`} value={opp} onChange={(e) => setOpp(e.target.value)}>
           {ruleset.factions.map((f) => (
@@ -234,7 +267,7 @@ export function SkirmishSetup({ deps, api, close }: { deps: PanelDeps } & Surfac
           ))}
         </select>
       </label>
-      <label style={fieldStyle} htmlFor={`${id}-ais`}>
+      <label className="rts-setup-field" htmlFor={`${id}-ais`}>
         Computer players
         <select id={`${id}-ais`} value={ais} onChange={(e) => setAis(Number(e.target.value))}>
           {Array.from({ length: MAX_AIS + 1 }, (_, i) => i).map((n) => (
@@ -244,7 +277,7 @@ export function SkirmishSetup({ deps, api, close }: { deps: PanelDeps } & Surfac
           ))}
         </select>
       </label>
-      <label style={fieldStyle} htmlFor={`${id}-diff`}>
+      <label className="rts-setup-field" htmlFor={`${id}-diff`}>
         Difficulty
         <select id={`${id}-diff`} value={difficulty} onChange={(e) => setDifficulty(e.target.value as 'easy' | 'normal' | 'hard')}>
           <option value="easy">Easy</option>
@@ -252,7 +285,7 @@ export function SkirmishSetup({ deps, api, close }: { deps: PanelDeps } & Surfac
           <option value="hard">Hard</option>
         </select>
       </label>
-      <label style={fieldStyle} htmlFor={`${id}-style`}>
+      <label className="rts-setup-field" htmlFor={`${id}-style`}>
         Computer style
         <select id={`${id}-style`} value={personality} onChange={(e) => setPersonality(e.target.value as (typeof AI_PERSONALITIES)[number])}>
           {AI_PERSONALITIES.map((p) => (
@@ -262,7 +295,7 @@ export function SkirmishSetup({ deps, api, close }: { deps: PanelDeps } & Surfac
           ))}
         </select>
       </label>
-      <label style={fieldStyle} htmlFor={`${id}-size`}>
+      <label className="rts-setup-field" htmlFor={`${id}-size`}>
         Map size
         <select id={`${id}-size`} value={mapSize} onChange={(e) => setMapSize(Number(e.target.value))}>
           {MAP_SIZES.map((n) => (
@@ -272,7 +305,7 @@ export function SkirmishSetup({ deps, api, close }: { deps: PanelDeps } & Surfac
           ))}
         </select>
       </label>
-      <div style={fieldStyle}>
+      <div className="rts-setup-field rts-setup-seed">
         <label htmlFor={`${id}-seed`}>Map seed (the same seed gives the same map)</label>
         <span>
           <input id={`${id}-seed`} type="number" min={0} max={4294967295} step={1} value={seed} onChange={(e) => setSeed(Number(e.target.value))} />{' '}
@@ -286,7 +319,7 @@ export function SkirmishSetup({ deps, api, close }: { deps: PanelDeps } & Surfac
           {error}
         </p>
       ) : null}
-      <p>
+      <p className="rts-setup-start">
         <button type="submit" className="dc-btn">
           Start skirmish
         </button>

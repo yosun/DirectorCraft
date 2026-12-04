@@ -3,11 +3,12 @@ import type { MinimapRenderer } from '@directorcraft/surface';
 import { screenToWorld, type CameraState, type MapSize, type Size } from './camera';
 import { type CanvasLike, type CreateCanvas, type Ctx2D } from './canvasTypes';
 import { mix, shade, toCss, type RGB } from './color';
-import { FOG_EXPLORED_ALPHA, computeFogMask } from './fog';
+import { FOG_EXPLORED_ALPHA, computeFogMask, fogShroud } from './fog';
+import { seenBuildings } from '../sim/fog';
 import { parseEntityKey, type Entity } from '../sim/state';
 import { terrainColour, terrainLook } from './terrain';
 import { teamColour, type RtsTokens } from './tokens';
-import type { RtsRenderer } from './renderer';
+import type { RtsMinimapHost } from '../render3d/rendererApi';
 
 /** Minimap geometry: the square (or any) map letterboxed into a canvas of cw x ch px. */
 export interface MinimapGeom {
@@ -68,7 +69,7 @@ export class RtsMinimap {
   private coloursKey = '';
 
   constructor(
-    private readonly renderer: RtsRenderer,
+    private readonly renderer: RtsMinimapHost,
     private readonly createCanvas: CreateCanvas,
   ) {
     const s = renderer.engine.state();
@@ -90,7 +91,7 @@ export class RtsMinimap {
     const g = (this.base as CanvasLike).getContext('2d') as Ctx2D;
     const img = g.createImageData(s.tiles.w, s.tiles.h);
     const d = img.data;
-    const shroud = shade(tk.bg, -0.55);
+    const shroud = fogShroud(tk);
     if (this.fog.length !== s.tiles.w * s.tiles.h) this.fog = new Uint8Array(s.tiles.w * s.tiles.h);
     computeFogMask(s, eng.localPlayer(), this.fog);
     for (let i = 0; i < s.tiles.w * s.tiles.h; i++) {
@@ -139,13 +140,19 @@ export class RtsMinimap {
       const e = s.entities[k] as Entity;
       if (e.kind === 'projectile' || e.kind === 'corpse') continue;
       const vis = eng.entityVisibility(e);
-      if (vis === 'hidden' || (vis === 'remembered' && e.kind === 'unit')) continue;
+      if (vis === 'hidden' || (vis === 'remembered' && (e.kind === 'unit' || e.kind === 'building'))) continue;
       const tx = e.x / 1000;
       const ty = e.y / 1000;
       const dot = e.kind === 'unit' ? 2 : 3;
       if (e.kind === 'resource') add(`n:${e.role}`, NODE_COLOUR(e.role, tk), 2, tx, ty);
       else add(`${e.kind}:${e.owner}`, e.owner >= 0 ? teamColour(tk, e.owner) : tk.warn, dot, tx, ty);
       if (sel.has(e.id)) marks.push([tx, ty, dot + 3]);
+    }
+    // buildings seen earlier and not in view now: the last seen place (also the ones destroyed since)
+    for (const b of seenBuildings(s, eng.localPlayer())) {
+      const live = s.entities[b.id];
+      if (live && eng.entityVisibility(live) === 'visible') continue;
+      add(`building:${b.o}`, b.o >= 0 ? teamColour(tk, b.o) : tk.warn, 3, b.x / 1000, b.y / 1000);
     }
     for (const gr of groups.values()) {
       g.fillStyle = toCss(gr.colour);
@@ -164,12 +171,25 @@ export class RtsMinimap {
       g.stroke();
     }
     // camera frame
-    const f = cameraFrame(this.renderer.camera.get(), this.renderer.viewport, map);
-    const a = geom.toCanvas(f.x0, f.y0);
-    const b = geom.toCanvas(f.x1, f.y1);
     g.strokeStyle = toCss(tk.text);
     g.lineWidth = 1.5;
-    g.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y);
+    const quad = this.renderer.visibleQuad?.();
+    if (quad && quad.length >= 3) {
+      // a tilted view sees a trapezoid of ground: draw it as it is, kept on the map
+      g.beginPath();
+      quad.forEach((q, i) => {
+        const c = geom.toCanvas(Math.min(map.w, Math.max(0, q.x)), Math.min(map.h, Math.max(0, q.y)));
+        if (i === 0) g.moveTo(c.x, c.y);
+        else g.lineTo(c.x, c.y);
+      });
+      g.closePath();
+      g.stroke();
+    } else {
+      const f = cameraFrame(this.renderer.camera.get(), this.renderer.viewport, map);
+      const a = geom.toCanvas(f.x0, f.y0);
+      const b = geom.toCanvas(f.x1, f.y1);
+      g.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y);
+    }
     // pings
     for (const p of this.renderer.activePings(nowMs)) {
       const c = geom.toCanvas(p.x, p.y);
@@ -186,7 +206,7 @@ export class RtsMinimap {
 }
 
 export interface MinimapInputOptions {
-  readonly renderer: RtsRenderer;
+  readonly renderer: RtsMinimapHost;
   /** Right-click on the minimap: a command at this world point (milli-tiles). Optional. */
   readonly onOrder?: (point: { x: number; y: number }) => void;
 }

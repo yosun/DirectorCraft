@@ -87,6 +87,14 @@ async function open(page: Page, domain: 'FilmCraft' | 'CrewCraft' | 'AWSCraft') 
   }
   await press(page, page.getByRole('navigation', { name: 'Domain switcher' }).getByRole('button', { name: domain, exact: true }));
 }
+/** The inspector's tabs are one tab stop: Tab to the selected one, then arrows to the wanted one. */
+async function inspectorTab(page: Page, name: 'Overview' | 'Configuration' | 'Operations' | 'Relationships') {
+  const tabs = page.getByRole('tablist', { name: 'Inspector sections' }).getByRole('tab');
+  const selected = tabs.and(page.locator('[aria-selected="true"]'));
+  await tabTo(page, selected);
+  for (let i = 0; i < 4 && (await selected.textContent()) !== name; i++) await page.keyboard.press('ArrowRight');
+  await expect(tabs.and(page.getByRole('tab', { name }))).toHaveAttribute('aria-selected', 'true');
+}
 /** The first-run help is closed from the keyboard (Escape or its button). */
 async function closeHelp(page: Page) {
   const got = page.getByRole('button', { name: 'Got it' });
@@ -608,10 +616,10 @@ test.describe('Keyboard-only: AWSCraft (production-bar 4.3)', () => {
   async function aws(page: Page) {
     await open(page, 'AWSCraft');
     await closeHelp(page);
-    await expect(page.getByRole('img', { name: body('EC2 unit 1') })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('img', { name: body('storefront-web-1') })).toBeVisible({ timeout: 15_000 });
     await openEntities(page);
   }
-  const barracks = (page: Page) => entity(page, /^Barracks/, 'Enter');
+  const asgGroup = (page: Page) => entity(page, /^storefront-asg/, 'Enter');
   /** Press Step (Enter on the focused button) until the Fleet panel reads `text`. */
   async function stepUntil(page: Page, text: string) {
     const reads = () => page.getByText(text, { exact: true }).first().isVisible().catch(() => false);
@@ -623,44 +631,47 @@ test.describe('Keyboard-only: AWSCraft (production-bar 4.3)', () => {
   }
   const fleet = (page: Page) => read(page, (p) => p.aws() as Aws);
 
-  test('1 reinforce to N (size in the card options), scale in with the removes-units confirmation, terminate one unit, never below 1', async ({ page }) => {
+  test('1 set desired capacity (size in the card options), lower it with the terminates-instances warning, terminate one instance by change set, never below the minimum', async ({ page }) => {
     await aws(page);
     await expect(page.getByText('Idle: no fleet change in progress')).toBeVisible();
-    await barracks(page);
-    await press(page, commands(page).getByRole('button', { name: 'Options' }).first());
-    await typeIn(page, page.getByLabel(/Fleet size/), '4');
-    await press(page, page.getByRole('button', { name: /^Run Reinforce/ }));
+    await asgGroup(page);
+    await press(page, commands(page).getByRole('button', { name: /^Options for Set desired capacity/ }));
+    await typeIn(page, page.getByLabel(/^Desired capacity/), '4');
+    await press(page, page.getByRole('button', { name: /^Run Set desired capacity/ }));
     await expect(page.getByText('2 healthy of 4 requested, 2 in service')).toBeVisible();
     await expect(page.getByText('2 of 4 ready')).toHaveCount(0);
     await stepUntil(page, '4 of 4 ready');
     expect(await fleet(page)).toMatchObject({ observedDesired: 4, converged: true });
-    // scale in: the form says what it removes and that it cannot be undone
-    await barracks(page);
-    await press(page, commands(page).getByRole('button', { name: /^Scale in/ }));
-    await typeIn(page, page.getByLabel(/^Scale in to/), '2');
-    await expect(page.getByText(/This removes 2 units: the fleet goes from 4 to 2/)).toBeVisible();
-    await press(page, page.getByRole('button', { name: /^Run Scale in/ }));
+    // lower it: the form says that lowering terminates instances and that it cannot be undone
+    await asgGroup(page);
+    await press(page, commands(page).getByRole('button', { name: /^Options for Set desired capacity/ }));
+    await typeIn(page, page.getByLabel(/^Desired capacity/), '2');
+    await expect(page.getByText(/lowering the desired capacity terminates instances/)).toBeVisible();
+    await press(page, page.getByRole('button', { name: /^Run Set desired capacity/ }));
     await stepUntil(page, '2 of 2 ready');
     await expect(undoBtn(page)).toBeDisabled(); // irreversible
-    // terminate one selected unit
-    await entity(page, /^EC2 unit 1/, 'Enter');
-    await press(page, commands(page).getByRole('button', { name: /^Terminate unit/ }));
-    await expect(page.getByText(/Terminate EC2 unit 1\?.*cannot be undone/)).toBeVisible();
-    await press(page, page.getByRole('button', { name: /^Run Terminate unit/ }));
+    // terminate one selected instance: a change set that waits, then is approved by typing
+    await entity(page, /^storefront-web-1/, 'Enter');
+    await press(page, commands(page).getByRole('button', { name: /^Terminate instance/ }));
+    await expect(page.getByText(/Terminate storefront-web-1\?.*cannot be undone/)).toBeVisible();
+    await press(page, page.getByRole('button', { name: /^Run Terminate instance/ }));
+    await expect(page.getByRole('img', { name: body('storefront-web-1') })).toBeVisible(); // nothing ran yet
+    await typeIn(page, page.getByRole('textbox', { name: 'Command shortcuts' }), 'approve change set');
+    await page.keyboard.press('Enter');
     await stepUntil(page, '1 of 1 ready');
-    await expect(page.getByRole('img', { name: body('EC2 unit 1') })).toHaveCount(0);
-    await entity(page, /^EC2 unit 2/, 'Enter');
-    await expect(page.getByText(/cannot go below 1 unit: this is the last one/).first()).toBeVisible();
+    await expect(page.getByRole('img', { name: body('storefront-web-1') })).toHaveCount(0);
+    await entity(page, /^storefront-web-2/, 'Enter');
+    await expect(page.getByText(/the group cannot go below its minimum size: this is the last instance it may keep/).first()).toBeVisible();
     await expect(page.getByRole('button', { name: /^Move\b/i })).toHaveCount(0);
   });
 
-  test('2 the demo by keyboard: select two units, group 1, Reinforce to 3, "2 of 3 ready" then "3 of 3 ready", group 1 recalls the two units', async ({ page }) => {
+  test('2 the demo by keyboard: select two instances, group 1, Set desired capacity to 3, "2 of 3 ready" then "3 of 3 ready", group 1 recalls the two instances', async ({ page }) => {
     await aws(page);
-    await entity(page, /^EC2 unit 1/, 'Enter');
-    await entity(page, /^EC2 unit 2/, 'Space');
+    await entity(page, /^storefront-web-1/, 'Enter');
+    await entity(page, /^storefront-web-2/, 'Space');
     await page.keyboard.press('Control+1');
-    await barracks(page);
-    await press(page, commands(page).getByRole('button', { name: /^Reinforce to 3/ }));
+    await asgGroup(page);
+    await press(page, commands(page).getByRole('button', { name: /^Set desired capacity to 3/ }));
     await expect(page.getByText('2 healthy of 3 requested, 2 in service')).toBeVisible();
     await stepUntil(page, '2 of 3 ready');
     await stepUntil(page, '3 of 3 ready');
@@ -721,11 +732,12 @@ test.describe('Keyboard-only: AWSCraft (production-bar 4.3)', () => {
     await placeByCrosshair(page);
     await expect(page.getByRole('img', { name: body('edit-me') })).toBeVisible();
     await entity(page, /^edit-me/, 'Enter');
+    await inspectorTab(page, 'Configuration');
     await choose(page, page.getByLabel('Versioning'), 'Enabled');
     await choose(page, page.getByLabel('Default encryption'), 'SSE-KMS');
     await press(page, page.getByRole('button', { name: 'Save changes' }));
     await expect(page.getByText('Edit bucket edit-me: versioning Enabled, encryption SSE-KMS')).toBeVisible();
-    await expect(page.getByRole('textbox', { name: /name/i })).toHaveCount(0);
+    await expect(page.getByRole('textbox', { name: /^name$/i })).toHaveCount(0);
     await press(page, page.getByRole('button', { name: 'Delete bucket…' }));
     await expect(page.getByText(/Delete bucket "edit-me"\?.*cannot be undone.*name becomes free/)).toBeVisible();
     await press(page, page.getByRole('button', { name: 'Keep it' }));
@@ -742,6 +754,7 @@ test.describe('Keyboard-only: AWSCraft (production-bar 4.3)', () => {
     await typeIn(page, page.getByLabel('Database name'), 'orders-db');
     await placeByCrosshair(page);
     await entity(page, /^orders-db/, 'Enter');
+    await inspectorTab(page, 'Configuration');
     await tabTo(page, page.getByLabel('Multi-AZ standby'));
     await page.keyboard.press('Space');
     await typeIn(page, page.getByLabel(/Backup retention/), '14');
@@ -753,21 +766,21 @@ test.describe('Keyboard-only: AWSCraft (production-bar 4.3)', () => {
     await aws(page);
     const group = page.getByRole('group', { name: 'Map view' });
     const zoom = async () => Number(await group.getAttribute('data-zoom'));
-    const unitX = async () => (await page.getByRole('img', { name: body('EC2 unit 1') }).boundingBox())!.x;
+    const instanceX = async () => (await page.getByRole('img', { name: body('storefront-web-1') }).boundingBox())!.x;
     expect(await zoom()).toBe(1);
     await press(page, page.getByRole('button', { name: 'Zoom in' }));
     await press(page, page.getByRole('button', { name: 'Zoom in' }));
     expect(await zoom()).toBeGreaterThan(1);
-    const x0 = await unitX();
+    const x0 = await instanceX();
     await press(page, page.getByRole('button', { name: 'Pan right' }));
-    await expect.poll(unitX).not.toBe(x0);
+    await expect.poll(instanceX).not.toBe(x0);
     // the minimap: Tab to it and move the view with the arrow keys (the click-to-jump equivalent)
     const mini = page.getByLabel(/^Minimap of the whole map/);
-    const x1 = await unitX();
+    const x1 = await instanceX();
     await tabTo(page, mini);
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('ArrowRight');
-    await expect.poll(unitX).not.toBe(x1);
+    await expect.poll(instanceX).not.toBe(x1);
     await press(page, page.getByRole('button', { name: 'Zoom out' }));
     await press(page, page.getByRole('button', { name: 'Reset view' }));
     await expect.poll(zoom).toBe(1);
@@ -778,8 +791,8 @@ test.describe('Keyboard-only: AWSCraft (production-bar 4.3)', () => {
     await buildFrom(page, 's3', 'S3 Bucket');
     await typeIn(page, page.getByLabel('Bucket name'), 'keep-me');
     await placeByCrosshair(page);
-    await barracks(page);
-    await press(page, commands(page).getByRole('button', { name: /^Reinforce to 3/ }));
+    await asgGroup(page);
+    await press(page, commands(page).getByRole('button', { name: /^Set desired capacity to 3/ }));
     await press(page, stepButton(page));
     await press(page, stepButton(page));
     await expect(page.getByText('2 of 3 ready')).toBeVisible();

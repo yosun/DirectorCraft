@@ -12,6 +12,7 @@ import {
   createCredentialStore,
   createFalClient,
   createIndexedDbStore,
+  createHostedFalGateway,
   createPipeline,
   initialStatus,
   isFalError,
@@ -24,10 +25,13 @@ import {
   type AnchorCandidate,
   type AnchorPlan,
   type ArtLookup,
+  type ArtPipeline,
   type ArtPackManifest,
   type ArtStudioRequest,
+  type DrawSource,
   type FetchLike,
   type GenerateRequest,
+  type HostedCharge,
   type IdbFactoryLike,
   type ImageCodec,
   type ModelChoice,
@@ -41,6 +45,7 @@ import {
 } from '@directorcraft/addon-art';
 import { enumerateArtSlots, type Ruleset } from '@directorcraft/domain-rts';
 import { connectAllows, metaPolicies } from '../csp';
+import type { AccountRuntime } from '../account/bridge';
 import { decodeParsed, type DecodedArt } from './artPackAdapter';
 import { storageErrorWords, type HostDb } from './hostDb';
 
@@ -53,6 +58,11 @@ import { storageErrorWords, type HostDb } from './hostDb';
 /** Said when the page's Content-Security-Policy would block fal.ai (owner decision G-RTS-90: the deployed policy stays as it is). */
 export const CSP_BLOCKED_WORDS = "Art generation needs network access to fal.ai; this site's security policy blocks it. Run locally or ask the owner to allow queue.fal.run.";
 const FAL_PROBE_URLS = ['https://queue.fal.run/', 'https://rest.fal.ai/'] as const;
+/** Hosted drawing calls this site's own /api, and downloads finished pictures from fal's media host. */
+const HOSTED_PROBE_URLS = ['https://v3.fal.media/'] as const;
+export const CSP_HOSTED_BLOCKED_WORDS = "Hosted drawing needs to download pictures from fal's media host (fal.media); this site's security policy blocks it. Run locally with the account preview policy, or ask the owner to allow it.";
+export const HOSTED_NOT_CONFIGURED_WORDS = 'Accounts are not configured in this build. Hosted drawing is off, and the Art Studio still works with your own fal key.';
+const HOSTED_LOAD_TIMEOUT_MS = 20_000;
 
 export const MAX_PACK_BYTES = 100 * 1024 * 1024;
 const SEED = 1;
@@ -69,6 +79,18 @@ export interface StudioEnv {
   readonly download: (name: string, text: string) => void;
 }
 
+/** How the studio reaches the account code. Absent: no Hosted choice is shown at all. */
+export interface HostedAccess {
+  /** False when this build has no publishable key. */
+  readonly configured: boolean;
+  /** Loads Clerk and the account code on first use (the page's lazy chunk) and resolves with its controller. */
+  connect(): Promise<AccountRuntime>;
+  /** Show the Account panel (sign in, buy credit). */
+  openAccount(): void;
+  /** Test seam: how long to wait for sign-in to load. */
+  readonly loadTimeoutMs?: number | undefined;
+}
+
 export interface StudioDeps {
   readonly domain: string;
   readonly ruleset: Ruleset;
@@ -77,8 +99,23 @@ export interface StudioDeps {
   /** Swaps the decoded pack behind the renderer (live), or back to placeholders with undefined. */
   readonly apply: (art: DecodedArt | undefined) => void;
   readonly packKey: string;
+  /** Hosted generation. Leave out and the studio is the bring-your-own-key studio. */
+  readonly hosted?: HostedAccess | undefined;
   /** Test seam: how strips are decoded. */
   readonly decode?: Parameters<typeof decodeParsed>[1];
+}
+
+export interface HostedState {
+  readonly source: DrawSource;
+  readonly available: boolean;
+  readonly unavailableWhy: string | undefined;
+  readonly phase: 'idle' | 'connecting' | 'ready' | 'failed';
+  readonly signedIn: boolean;
+  readonly balanceMicroUsd: number | undefined;
+  readonly markup: number;
+  readonly chargedMicroUsd: number;
+  readonly freeRedraws: number;
+  readonly problem: string | undefined;
 }
 
 export interface StudioState {
@@ -97,6 +134,8 @@ export interface StudioState {
   readonly artLookup: ArtLookup | undefined;
   readonly packSlots: number;
   readonly error: string | null;
+  /** Present only when the host offers hosted drawing. */
+  readonly hosted: HostedState | undefined;
 }
 
 const ROLE_CHOICES: readonly { readonly role: StepRole; readonly label: string }[] = [
@@ -150,6 +189,9 @@ export interface Studio {
   /** Loads the saved pack (if any) into the state. Reads local files only. */
   start(): Promise<void>;
   dispose(): void;
+  /** Choose who draws: the person's own key (default) or the hosted service. */
+  setSource(source: DrawSource): Promise<void>;
+  openAccount(): void;
   saveKey(key: string, remember: boolean): string | void;
   forgetKey(): void;
   setProxy(url: string): string | void;
@@ -184,17 +226,51 @@ export function createStudio(deps: StudioDeps): Studio {
   const listeners = new Set<() => void>();
   const redact = (t: string): string => credentials.redact(t);
 
-  const pipeline = createPipeline({
-    fal,
+  const pipelineBase = (prefix: string) => ({
     codec: env.codec ?? createBrowserCodec(),
     store: createIndexedDbStore({ factory: env.indexedDB }),
     clock: { now: env.now },
-    ids: { next: (() => { let n = 0; return () => `run-${++n}`; })() },
-    onEvent: (e) => {
+    ids: { next: (() => { let n = 0; return () => `${prefix}-${++n}`; })() },
+    onEvent: (e: Parameters<typeof reduceStatus>[1]) => {
       status = reduceStatus(status, e);
       set({ status });
     },
   });
+  const pipeline = createPipeline({ fal, ...pipelineBase('run') });
+
+  // Hosted drawing (made on first use): the same pipeline over the platform's gateway. The cache keys it builds hold no user id or token.
+  let source: DrawSource = 'own-key';
+  let hostedPhase: HostedState['phase'] = 'idle';
+  let hostedProblem: string | undefined;
+  let chargedMicro = 0;
+  let freeRedrawCount = 0;
+  let creditOutWords: string | undefined;
+  let runtime: AccountRuntime | undefined;
+  let unsubAccount: (() => void) | undefined;
+  let hostedPipeline: ArtPipeline | undefined;
+  const hostedPipelineFor = (rt: AccountRuntime): ArtPipeline => {
+    hostedPipeline ??= createPipeline({
+      fal: createHostedFalGateway({
+        gateway: rt.controller.client,
+        fetch: (u, i) => env.fetch(u, i),
+        onCharge: (c: HostedCharge) => {
+          chargedMicro += c.quoteMicroUsd;
+          if (c.freeRedraw) freeRedrawCount++;
+          rt.controller.noteBalance(c.balanceMicroUsd);
+          set();
+        },
+        onCreditOut: (m) => void (creditOutWords = m),
+        onRefund: (r) => {
+          chargedMicro = Math.max(0, chargedMicro - r.quoteMicroUsd);
+          void rt.controller.refreshBalance();
+          set();
+        },
+      }),
+      ...pipelineBase('hosted'),
+    });
+    return hostedPipeline;
+  };
+  const active = (): ArtPipeline => (source === 'hosted' && runtime ? hostedPipelineFor(runtime) : pipeline);
 
   const choiceViews = (): ModelChoiceView[] =>
     ROLE_CHOICES.map(({ role, label }) => {
@@ -210,6 +286,35 @@ export function createStudio(deps: StudioDeps): Studio {
   let anchors: { id: string; src: string }[] = [];
   let chosenAnchorId: string | undefined;
   let error: string | null = null;
+
+  const hostedState = (): HostedState | undefined => {
+    if (!deps.hosted) return undefined;
+    const acct = runtime?.controller.getState();
+    let phase = hostedPhase;
+    let problem = hostedProblem;
+    if (phase === 'ready' && acct) {
+      if (acct.auth === 'loading') phase = 'connecting';
+      else if (acct.auth === 'failed') {
+        phase = 'failed';
+        problem = 'Sign-in could not load. Check the connection. The Art Studio with your own key still works.';
+      } else if (acct.pricingStatus === 'error') {
+        phase = 'failed';
+        problem = acct.pricingError;
+      } else if (acct.pricingStatus !== 'ready') phase = 'connecting';
+    }
+    return {
+      source,
+      available: deps.hosted.configured,
+      unavailableWhy: deps.hosted.configured ? undefined : HOSTED_NOT_CONFIGURED_WORDS,
+      phase,
+      signedIn: acct?.auth === 'signedIn',
+      balanceMicroUsd: acct?.balanceMicroUsd,
+      markup: acct?.pricing?.markup ?? 2,
+      chargedMicroUsd: chargedMicro,
+      freeRedraws: freeRedrawCount,
+      problem,
+    };
+  };
 
   const snapshot = (): StudioState => ({
     slots,
@@ -227,6 +332,7 @@ export function createStudio(deps: StudioDeps): Studio {
     artLookup: decoded?.pack.lookup,
     packSlots: manifest ? Object.keys(manifest.slots).length : 0,
     error,
+    hosted: hostedState(),
   });
   state = snapshot();
   const set = (patch: { [K in keyof StudioState]?: unknown } = {}): void => {
@@ -244,7 +350,7 @@ export function createStudio(deps: StudioDeps): Studio {
   credentials.subscribe(() => set());
 
   /** Reads the page's policies without calling fal: `<meta>` policies, and the response header of this same page (one request to this site). */
-  async function blockedByPolicy(): Promise<boolean> {
+  async function blockedByPolicy(probes: readonly string[] = FAL_PROBE_URLS): Promise<boolean> {
     const policies = metaPolicies(env.document);
     try {
       const res = await env.fetch(env.pageUrl, { method: 'HEAD', cache: 'no-store' });
@@ -253,13 +359,13 @@ export function createStudio(deps: StudioDeps): Studio {
     } catch {
       /* the page itself could not be asked; the browser's own report below still catches a block */
     }
-    return policies.some((p) => FAL_PROBE_URLS.some((u) => !connectAllows(p, u, env.pageUrl)));
+    return policies.some((p) => probes.some((u) => !connectAllows(p, u, env.pageUrl)));
   }
 
   // The browser reports a blocked call as an event; a block the header check missed (an unusual policy) is still explained in plain words.
   const onViolation = (e: Event): void => {
     const v = e as Partial<SecurityPolicyViolationEvent>;
-    if (/connect-src|default-src/.test(v.violatedDirective ?? '') && /fal\.(run|ai|media)/.test(v.blockedURI ?? '')) set({ error: CSP_BLOCKED_WORDS });
+    if (/connect-src|default-src/.test(v.violatedDirective ?? '') && /fal\.(run|ai|media)/.test(v.blockedURI ?? '')) set({ error: source === 'hosted' ? CSP_HOSTED_BLOCKED_WORDS : CSP_BLOCKED_WORDS });
   };
   env.document.addEventListener('securitypolicyviolation', onViolation);
 
@@ -270,6 +376,16 @@ export function createStudio(deps: StudioDeps): Studio {
       set({ error: words(e, redact) });
       return undefined;
     }
+  };
+
+  /** Why a hosted batch cannot start now, in plain words; undefined when it can (or when the studio is not in hosted mode). */
+  const hostedStopWords = (): string | undefined => {
+    if (source !== 'hosted') return undefined;
+    const h = hostedState();
+    if (!h || h.phase !== 'ready') return 'Your account is not ready yet. Wait for it to load, or press Try again.';
+    if (!h.signedIn) return 'Sign in under Account to draw with hosted generation.';
+    if ((h.balanceMicroUsd ?? 0) <= 0) return 'You have no credit. Add credit under Account to draw with hosted generation.';
+    return undefined;
   };
 
   const request = (req: ArtStudioRequest): GenerateRequest => {
@@ -316,7 +432,43 @@ export function createStudio(deps: StudioDeps): Studio {
         set();
       });
     },
-    dispose: () => env.document.removeEventListener('securitypolicyviolation', onViolation),
+    dispose: () => {
+      env.document.removeEventListener('securitypolicyviolation', onViolation);
+      unsubAccount?.();
+    },
+    async setSource(next) {
+      if (next === 'own-key') {
+        source = 'own-key';
+        return set({ plan: null, anchorPlan: null, error: null });
+      }
+      if (!deps.hosted?.configured) return set({ error: HOSTED_NOT_CONFIGURED_WORDS });
+      source = 'hosted';
+      hostedPhase = 'connecting';
+      hostedProblem = undefined;
+      set({ plan: null, anchorPlan: null, error: null });
+      try {
+        runtime = runtime ?? (await deps.hosted.connect());
+        unsubAccount ??= runtime.controller.subscribe(() => set());
+        await runtime.controller.open();
+        hostedPhase = 'ready';
+        set();
+        // Clerk may still be loading; if it never finishes, say so rather than wait for ever.
+        const limit = deps.hosted.loadTimeoutMs ?? HOSTED_LOAD_TIMEOUT_MS;
+        const rt = runtime;
+        setTimeout(() => {
+          if (source === 'hosted' && rt.controller.getState().auth === 'loading') {
+            hostedPhase = 'failed';
+            hostedProblem = "Sign-in could not load. This site's security policy or the network blocked the sign-in service. The Art Studio with your own fal key still works.";
+            set();
+          }
+        }, limit);
+      } catch (e) {
+        hostedPhase = 'failed';
+        hostedProblem = words(e, redact);
+        set();
+      }
+    },
+    openAccount: () => deps.hosted?.openAccount(),
     saveKey(key, remember) {
       try {
         credentials.setKey(key, { remember });
@@ -343,24 +495,32 @@ export function createStudio(deps: StudioDeps): Studio {
     setSpendCap: (usd) => set({ spendCapUsd: Number.isFinite(usd) && usd >= 0 ? usd : 5, plan: null, anchorPlan: null }),
     async estimate(req) {
       set({ error: null });
-      const p = await guard(() => pipeline.plan(request(req)));
+      const p = await guard(() => active().plan(request(req)));
       if (p) set({ plan: p });
     },
     estimateAnchors() {
       set({ error: null });
       try {
-        set({ anchorPlan: pipeline.planAnchors({ style, seed: SEED, count: ANCHOR_COUNT, spendCapUsd }) });
+        set({ anchorPlan: active().planAnchors({ style, seed: SEED, count: ANCHOR_COUNT, spendCapUsd }) });
       } catch (e) {
         set({ error: words(e, redact) });
       }
     },
     async generate(req, o) {
       set({ error: null });
-      if (await blockedByPolicy()) return set({ error: CSP_BLOCKED_WORDS });
+      const stopped = hostedStopWords();
+      if (stopped) return set({ error: stopped });
+      if (await blockedByPolicy(source === 'hosted' ? HOSTED_PROBE_URLS : FAL_PROBE_URLS)) return set({ error: source === 'hosted' ? CSP_HOSTED_BLOCKED_WORDS : CSP_BLOCKED_WORDS });
       status = initialStatus();
-      const result = await guard(() => pipeline.run(request(req), o));
+      chargedMicro = 0;
+      freeRedrawCount = 0;
+      creditOutWords = undefined;
+      const pl = active();
+      const result = await guard(() => pl.run(request(req), o));
+      if (source === 'hosted') void runtime?.controller.refreshBalance();
+      if (creditOutWords) set({ error: creditOutWords });
       if (!result) return;
-      const fresh = await guard(() => pipeline.packFromResult(result, { style, ...(chosenAnchor ? { anchor: chosenAnchor } : {}) }));
+      const fresh = await guard(() => pl.packFromResult(result, { style, ...(chosenAnchor ? { anchor: chosenAnchor } : {}) }));
       if (!fresh || !Object.keys(fresh.slots).length) {
         if (result.message) set({ error: redact(result.message) });
         return;
@@ -374,8 +534,15 @@ export function createStudio(deps: StudioDeps): Studio {
     },
     async generateAnchors(o) {
       set({ error: null });
-      if (await blockedByPolicy()) return set({ error: CSP_BLOCKED_WORDS });
-      const out: AnchorCandidate[] | undefined = await guard(() => pipeline.generateAnchors({ style, seed: SEED, count: ANCHOR_COUNT, spendCapUsd }, o));
+      const stopped = hostedStopWords();
+      if (stopped) return set({ error: stopped });
+      if (await blockedByPolicy(source === 'hosted' ? HOSTED_PROBE_URLS : FAL_PROBE_URLS)) return set({ error: source === 'hosted' ? CSP_HOSTED_BLOCKED_WORDS : CSP_BLOCKED_WORDS });
+      chargedMicro = 0;
+      freeRedrawCount = 0;
+      creditOutWords = undefined;
+      const out: AnchorCandidate[] | undefined = await guard(() => active().generateAnchors({ style, seed: SEED, count: ANCHOR_COUNT, spendCapUsd }, o));
+      if (source === 'hosted') void runtime?.controller.refreshBalance();
+      if (creditOutWords) set({ error: creditOutWords });
       if (!out) return;
       anchorBytes = new Map(out.map((c) => [c.id, c.bytes]));
       set({ anchors: out.map((c) => ({ id: c.id, src: blobUrl(c.bytes) })), chosenAnchorId: undefined });
@@ -384,7 +551,7 @@ export function createStudio(deps: StudioDeps): Studio {
       chosenAnchor = anchorBytes.get(id);
       set({ chosenAnchorId: chosenAnchor ? id : undefined, plan: null });
     },
-    cancel: () => pipeline.cancel(),
+    cancel: () => active().cancel(),
     exportPack() {
       if (!manifest) return set({ error: 'There is no generated art to save yet.' });
       try {

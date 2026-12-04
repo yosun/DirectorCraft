@@ -360,12 +360,14 @@ export const RESOURCE_KIND = {
 /** Builds a RendererRegistration for the viewport. `component` receives SurfaceRendererProps. */
 export function surfaceRenderer(spec: {
   id: string;
+  /** Name of the place in which the operator acts, shown above the viewport. */
+  title?: string;
   component: SurfaceRendererComponent;
   contract: SurfaceRendererContract;
   minimap?: MinimapRenderer;
 }): RendererRegistration {
   // The surface reads `component` as a RendererComponentSlot (render + optional minimap).
-  const slot: RendererComponentSlot = { render: spec.component, minimap: spec.minimap };
+  const slot: RendererComponentSlot = { render: spec.component, minimap: spec.minimap, title: spec.title };
   return { id: spec.id, component: slot, contract: spec.contract };
 }
 
@@ -411,6 +413,7 @@ export function surfaceProbe(spec: SurfaceProbeSpec): ResourceRegistration {
 
 /** Internal shape of RendererRegistration.component created by surfaceRenderer(). */
 export interface RendererComponentSlot {
+  readonly title?: string;
   readonly render: SurfaceRendererComponent;
   readonly minimap?: MinimapRenderer;
 }

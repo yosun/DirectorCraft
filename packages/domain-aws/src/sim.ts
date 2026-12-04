@@ -1,6 +1,7 @@
 import type { Observation, StateView } from '@directorcraft/core';
-import { ARCH, ID, KIND, SRC } from './ids';
-import { openCapacityJob, readFleet, requestedSize, type RawFleet } from './state';
+import { ID, KIND, SRC } from './ids';
+import { requestedSize } from './state';
+import { asgOfJob, instancesIn, isInstance, launchSubnetsOf, openCapacityJobOf, readFleetOf, type FleetReading } from './world/fleets';
 
 const nextSeq = (view: StateView, source: string): number => (view.state.ledger.lastSeq[source] ?? -1) + 1;
 
@@ -15,25 +16,27 @@ const nextSeq = (view: StateView, source: string): number => (view.state.ledger.
  * shortcut: one unit joins or leaves and one health change per step; batch several per step when a scenario needs it.
  */
 export function nextObservation(view: StateView, derive: (suffix: string) => string): Observation | null {
-  const job = openCapacityJob(view);
+  const job = openCapacityJobOf(view);
   const size = requestedSize(job);
   if (!job || size === null) return null;
-  const f = readFleet(view);
+  // Any Auto Scaling group: the job names it, and a job written before stage 2 means the seeded one.
+  const asg = asgOfJob(job);
+  const f = readFleetOf(view, asg);
   const obs = (source: string, kind: string, payload: unknown, tag: string): Observation => ({ source, eventId: derive(tag), seq: nextSeq(view, source), kind, payload });
 
-  if (f.desired !== size) return obs(SRC.fleet, KIND.desired, { desired: size }, 'desired');
+  if (f.desired !== size) return obs(SRC.fleet, KIND.desired, { desired: size, ...(asg === ID.asg ? {} : { asg }) }, 'desired');
 
   if (f.inService.length > size) {
     const victim = pickVictim(view, f, (job.input as { terminate?: unknown } | null)?.terminate);
-    return obs(SRC.membership, KIND.membership, { asg: ID.asg, members: f.inService.filter((m) => m !== victim), placements: {} }, 'membership');
+    return obs(SRC.membership, KIND.membership, { asg, members: f.inService.filter((m) => m !== victim), placements: {} }, 'membership');
   }
 
   if (f.inService.length < size) {
     const unit = derive('unit');
-    // New unit goes to the private subnet whose zone has fewer units (tie: zone a).
-    const count = (subnet: string) => view.edges({ type: 'placed-in', to: subnet }).filter((x) => view.entity(x.from)?.archetype === ARCH.unit).length;
-    const subnet = count(ID.subnetBPrivate) < count(ID.subnetAPrivate) ? ID.subnetBPrivate : ID.subnetAPrivate;
-    return obs(SRC.membership, KIND.membership, { asg: ID.asg, members: [...f.inService, unit].sort(), placements: { [unit]: subnet } }, 'membership');
+    // New unit goes to the launch subnet whose zone has fewer instances (tie: the first, zone a for the seeded group).
+    const subnets = launchSubnetsOf(view, asg);
+    const subnet = subnets.reduce((best, s) => (instancesIn(view, s) < instancesIn(view, best) ? s : best), subnets[0] ?? ID.subnetAPrivate);
+    return obs(SRC.membership, KIND.membership, { asg, members: [...f.inService, unit].sort(), placements: { [unit]: subnet } }, 'membership');
   }
 
   const unknown = f.inService.find((id) => f.health[id] === undefined);
@@ -47,9 +50,9 @@ export function nextObservation(view: StateView, derive: (suffix: string) => str
  * Which unit leaves. An explicit Terminate target wins. Otherwise the Auto Scaling default: the zone with the most
  * units loses one (tie: the zone of the newest unit), and within it the newest unit goes. Pure and deterministic.
  */
-function pickVictim(view: StateView, f: RawFleet, wanted: unknown): string {
+function pickVictim(view: StateView, f: FleetReading, wanted: unknown): string {
   if (typeof wanted === 'string' && f.inService.includes(wanted)) return wanted;
-  const order = view.entities({ archetype: ARCH.unit }).map((u) => u.id);
+  const order = view.entities().filter((u) => isInstance(u.archetype)).map((u) => u.id);
   const members = f.inService.slice().sort((a, b) => order.indexOf(a) - order.indexOf(b));
   const zoneOf = (id: string) => String(view.entity(id)?.props['az'] ?? '');
   const count = (z: string) => members.filter((m) => zoneOf(m) === z).length;

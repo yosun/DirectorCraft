@@ -1,0 +1,72 @@
+{
+  "hash": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+  "discoverRequest": {
+    "valid": [
+      { "regions": ["us-east-1"], "types": [{ "cfnType": "AWS::Lambda::Function" }] },
+      { "regions": ["us-east-1", "us-west-2"], "types": [{ "cfnType": "AWS::IAM::Role", "global": true }, { "cfnType": "AWS::EC2::Instance", "global": false }] }
+    ],
+    "invalid": [
+      {},
+      { "regions": [], "types": [{ "cfnType": "AWS::Lambda::Function" }] },
+      { "regions": ["us-east-1"], "types": [] },
+      { "regions": ["not a region"], "types": [{ "cfnType": "AWS::Lambda::Function" }] },
+      { "regions": ["us-east-1"], "types": [{ "cfnType": "Lambda::Function" }] },
+      { "regions": ["us-east-1"], "types": [{ "cfnType": "AWS::Lambda::Function; rm -rf /" }] },
+      { "regions": ["us-east-1"], "types": [{ "cfnType": "AWS::Lambda::Function", "global": "yes" }] },
+      { "regions": ["us-east-1"], "types": "AWS::Lambda::Function" }
+    ]
+  },
+  "refreshRequest": {
+    "valid": [{ "cfnType": "AWS::Lambda::Function", "region": "us-east-1", "identifier": "orders-api" }, { "cfnType": "AWS::IAM::Role", "region": "global", "identifier": "r" }],
+    "invalid": [{ "cfnType": "AWS::Lambda::Function", "region": "us-east-1" }, { "cfnType": "AWS::Lambda::Function", "region": "mars-1x", "identifier": "a" }, { "cfnType": "AWS::Lambda::Function", "region": "us-east-1", "identifier": "a\nb" }, { "cfnType": "x", "region": "us-east-1", "identifier": "a" }]
+  },
+  "opSpec": {
+    "valid": [
+      { "id": "a", "operation": "create", "cfnType": "AWS::Lambda::Function", "region": "us-east-1", "desiredState": { "FunctionName": "f" }, "costDeltaMonthlyUsd": 3.5 },
+      { "id": "b", "operation": "update", "cfnType": "AWS::Lambda::Function", "region": "us-east-1", "identifier": "f", "patch": [{ "op": "replace", "path": "/MemorySize", "value": 256 }] },
+      { "id": "c", "operation": "delete", "cfnType": "AWS::S3::Bucket", "region": "us-east-1", "identifier": "bucket-1" },
+      { "id": "d", "operation": "set-desired-capacity", "cfnType": "AWS::AutoScaling::AutoScalingGroup", "region": "us-east-1", "identifier": "web", "desiredCapacity": 3 },
+      { "id": "e", "operation": "update", "cfnType": "AWS::Lambda::Function", "region": "us-east-1", "identifier": "f", "patch": [{ "op": "remove", "path": "/Description" }] }
+    ],
+    "invalid": [
+      { "id": "a", "operation": "create", "cfnType": "AWS::Lambda::Function", "region": "us-east-1" },
+      { "id": "a", "operation": "delete", "cfnType": "AWS::S3::Bucket", "region": "us-east-1" },
+      { "id": "a", "operation": "update", "cfnType": "AWS::Lambda::Function", "region": "us-east-1", "identifier": "f" },
+      { "id": "a", "operation": "update", "cfnType": "AWS::Lambda::Function", "region": "us-east-1", "identifier": "f", "patch": [] },
+      { "id": "a", "operation": "update", "cfnType": "AWS::Lambda::Function", "region": "us-east-1", "identifier": "f", "patch": [{ "op": "add", "path": "/A" }] },
+      { "id": "a", "operation": "update", "cfnType": "AWS::Lambda::Function", "region": "us-east-1", "identifier": "f", "patch": [{ "op": "move", "path": "/A" }] },
+      { "id": "a", "operation": "update", "cfnType": "AWS::Lambda::Function", "region": "us-east-1", "identifier": "f", "patch": [{ "op": "replace", "path": "A", "value": 1 }] },
+      { "id": "a", "operation": "set-desired-capacity", "cfnType": "AWS::EC2::Instance", "region": "us-east-1", "identifier": "i", "desiredCapacity": 2 },
+      { "id": "a", "operation": "set-desired-capacity", "cfnType": "AWS::AutoScaling::AutoScalingGroup", "region": "us-east-1", "identifier": "web", "desiredCapacity": -1 },
+      { "id": "a", "operation": "set-desired-capacity", "cfnType": "AWS::AutoScaling::AutoScalingGroup", "region": "us-east-1", "identifier": "web", "desiredCapacity": 1.5 },
+      { "id": "", "operation": "delete", "cfnType": "AWS::S3::Bucket", "region": "us-east-1", "identifier": "b" },
+      { "id": "a", "operation": "terminate", "cfnType": "AWS::EC2::Instance", "region": "us-east-1", "identifier": "i" },
+      { "id": "a", "operation": "delete", "cfnType": "AWS::S3::Bucket", "region": "us-east-1", "identifier": "b", "costDeltaMonthlyUsd": "free" }
+    ]
+  },
+  "planRequest": {
+    "valid": [
+      { "mode": "planning", "items": [{ "id": "a", "operation": "delete", "cfnType": "AWS::S3::Bucket", "region": "us-east-1", "identifier": "b" }] },
+      { "mode": "live", "items": [{ "id": "a", "operation": "create", "cfnType": "AWS::Lambda::Function", "region": "us-east-1", "desiredState": {} }, { "id": "b", "operation": "delete", "cfnType": "AWS::S3::Bucket", "region": "us-east-1", "identifier": "b" }] }
+    ],
+    "invalid": [
+      { "mode": "sandbox", "items": [{ "id": "a", "operation": "delete", "cfnType": "AWS::S3::Bucket", "region": "us-east-1", "identifier": "b" }] },
+      { "mode": "live", "items": [] },
+      { "mode": "live", "items": [{ "id": "a", "operation": "delete", "cfnType": "AWS::S3::Bucket", "region": "us-east-1", "identifier": "b" }, { "id": "a", "operation": "delete", "cfnType": "AWS::S3::Bucket", "region": "us-east-1", "identifier": "c" }] },
+      { "items": [{ "id": "a", "operation": "delete", "cfnType": "AWS::S3::Bucket", "region": "us-east-1", "identifier": "b" }] }
+    ]
+  },
+  "applyRequest": {
+    "valid": [
+      { "planHash": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", "mode": "live", "items": [{ "id": "a", "hash": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef" }] },
+      { "planHash": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", "mode": "live", "confirmCost": true, "items": [{ "id": "a", "hash": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", "confirmName": "orders-db" }] }
+    ],
+    "invalid": [
+      { "planHash": "short", "mode": "live", "items": [{ "id": "a", "hash": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef" }] },
+      { "planHash": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", "mode": "planning", "items": [{ "id": "a", "hash": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef" }] },
+      { "planHash": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", "mode": "live", "items": [] },
+      { "planHash": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", "mode": "live", "items": [{ "id": "a", "hash": "nope" }] },
+      { "planHash": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", "mode": "live", "confirmCost": "yes", "items": [{ "id": "a", "hash": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef" }] }
+    ]
+  }
+}

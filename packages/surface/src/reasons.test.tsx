@@ -46,6 +46,21 @@ describe('reason strings', () => {
   });
 });
 
+describe('selection requirement names', () => {
+  it('two archetypes with the same name read once, different names still read "A or B"', () => {
+    const core = mk();
+    const names: Record<string, string> = { a: 'EC2 Instance', b: 'EC2 Instance', c: 'Volume' };
+    const name = (id: string) => names[id] ?? id;
+    const cap = (archetypes: string[]) => ({ selection: { min: 1, archetypes } }) as never;
+    const reason = (archetypes: string[]) => {
+      const r = explainEligibility(cap(archetypes), [], core.view(), 'fx', 'operator', name);
+      return !r.ok ? r.reason : '';
+    };
+    expect(reason(['a', 'b'])).toBe('Select an EC2 Instance first: click it on the map, or drag a box around it.');
+    expect(reason(['a', 'c'])).toBe('Select an EC2 Instance or Volume first: click it on the map, or drag a box around it.');
+  });
+});
+
 describe('failures read in plain words near the action, with the entity highlighted', () => {
   it('a card for a command that cannot run shows its reason on the card itself', () => {
     render(<DirectorSurface core={mk()} theme="neutral" viewState={createSurfaceViewState('fx')} />);

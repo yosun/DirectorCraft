@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { TILE } from './fixed';
 import { spawnNode } from './entities';
 import { footprintOrigin } from './map';
+import { ruleParams } from './params';
 import { dist } from './fixed';
 import type { EngineState, Entity } from './state';
 import { addSupply, built, defFor, newGame, ownedBy, rejections, revealAll, rxOf, run, send, setStock } from './testkit';
@@ -43,7 +44,7 @@ describe.each(IDS)('economy (%s)', (id) => {
     const ws = ownedBy(s, 0, 'worker');
     const node = nearestNode(s, ws[0] as Entity, res);
     send(s, { type: 'harvest', ids: ws.map((w) => w.id), node: node.id });
-    const limit = id === 'rts-fantasy' ? 1 : 2;
+    const limit = ruleParams(rxOf(s).ruleset).gatherersPerNode;
     let peak = 0;
     for (let t = 0; t < 400; t++) {
       run(s, 1);

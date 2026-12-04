@@ -29,7 +29,7 @@ export const subnetAt = (p: Point): string | undefined => Object.entries(SUBNET_
 
 /**
  * Slot k of a private subnet: ec2-1 is slot 0 of subnet-a-private at (9, 3.5).
- * Extra slots fan out south and west, away from the barracks (12, 3.5) so a new unit never stands on it.
+ * Extra slots fan out south and west, away from the Auto Scaling group (12, 3.5) so a new instance never stands on it.
  */
 const SLOT_OFFSETS: readonly Point[] = [{ x: 3, y: 2.5 }, { x: 1.3, y: 3.9 }, { x: 4.2, y: 4.2 }, { x: 1.3, y: 1.5 }];
 export const unitSlot = (subnetId: string, k: number): Point => {

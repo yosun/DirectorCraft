@@ -193,3 +193,83 @@ describe.each(['rts-fantasy', 'rts-scifi'] as const)('a click on the player\'s o
     void vent;
   });
 });
+
+describe('remembered buildings (G-RTS-132)', () => {
+  const drawn = (w: TestWorld): number => w.renderer.draw(w.ctx, EMPTY, 0).drawn;
+
+  it('a building seen and then left in the dark is drawn from its last seen state; destroyed unseen it still shows; seen again it is gone', () => {
+    const w = createTestWorld();
+    const scout = w.spawnUnit('shieldsman', 0, 12, 12);
+    const hut = w.spawnBuilding('granary', 1, 14, 12);
+    w.spawnBuilding('granary', 1, 56, 56); // the enemy keeps a building elsewhere, so the match goes on
+    w.view.step(1);
+    expect(w.view.entityVisibility(hut)).toBe('visible');
+    expect(drawn(w)).toBe(2);
+    // the scout leaves: the hut is explored ground in the dark, and is drawn from the record, so it is not hit-testable
+    scout.x = 50_500;
+    scout.y = 50_500;
+    w.view.step(1);
+    expect(w.view.entityVisibility(hut)).toBe('remembered');
+    w.renderer.setCamera({ x: 14.5, y: 12.5, zoom: 1 });
+    expect(drawn(w)).toBe(1);
+    expect(w.renderer.hitTest(w.renderer.toViewport({ x: 15, y: 12.5 })), 'a remembered building cannot be picked').toBeNull();
+    // it is destroyed out of sight: no live entity, still drawn
+    delete w.view.state().entities[hut.id];
+    w.view.step(1);
+    expect(drawn(w)).toBe(1);
+    // the scout comes back and finds the ground empty
+    scout.x = 14_500;
+    scout.y = 12_500;
+    w.view.step(1);
+    expect(drawn(w)).toBe(1); // the scout only
+  });
+
+  it('the live entity is never drawn for a remembered building: a repair out of sight does not show', () => {
+    const w = createTestWorld();
+    const scout = w.spawnUnit('shieldsman', 0, 12, 12);
+    const hut = w.spawnBuilding('granary', 1, 14, 12);
+    hut.hp = 50;
+    w.view.step(1);
+    scout.x = 50_500;
+    scout.y = 50_500;
+    w.view.step(1);
+    hut.hp = hut.maxHp;
+    w.view.step(1);
+    expect(w.view.state().ext.seen).toBeDefined();
+    const rec = (w.view.state().ext.seen as unknown as Record<string, { hp: number }[]>)['0']!;
+    expect(rec[0]!.hp).toBe(50);
+  });
+});
+
+describe('picking by footprint (G-RTS-181)', () => {
+  const feet = (w: TestWorld, e: Entity, dx = 0, dy = 0) => {
+    const p = worldToScreen(w.renderer.camera.get(), w.size, e.x / 1000, e.y / 1000);
+    return { x: p.x + dx, y: p.y + dy };
+  };
+
+  it('a click at the unit\'s own x, y (its feet) selects it', () => {
+    const { w, serf, shield } = scene();
+    expect(w.renderer.hitTest(feet(w, serf))).toBe(entityKey(serf));
+    expect(w.renderer.hitTest(feet(w, shield))).toBe(entityKey(shield));
+    expect(w.renderer.pick('unit', feet(w, serf))).toMatchObject({ entityId: entityKey(serf) });
+    // a little below the feet is still the ground it stands on; well away is not
+    expect(w.renderer.hitTest(feet(w, serf, 0, 8))).toBe(entityKey(serf));
+    expect(w.renderer.hitTest(feet(w, serf, -40, 30))).toBeNull();
+  });
+
+  it('of two overlapping units the one nearest to the pointer wins, and a unit beats the building under it', () => {
+    const { w, hall } = scene();
+    const a = w.spawnUnit('shieldsman', 0, 18, 11);
+    const b = w.spawnUnit('shieldsman', 0, 18.4, 11);
+    w.view.step(1);
+    expect(w.renderer.hitTest(feet(w, a, -3))).toBe(entityKey(a));
+    expect(w.renderer.hitTest(feet(w, b, 3))).toBe(entityKey(b));
+    expect(w.renderer.hitTest(feet(w, hall, 40, 40))).toBe(entityKey(hall));
+  });
+
+  it('a box that only touches a unit\'s feet takes the unit', () => {
+    const { w, serf } = scene();
+    const p = feet(w, serf);
+    expect(w.renderer.entitiesInRect({ x: p.x - 4, y: p.y + 2, w: 8, h: 4 })).toEqual([entityKey(serf)]);
+  });
+});

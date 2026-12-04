@@ -1,16 +1,29 @@
+import type { ComponentType } from 'react';
 import type { SurfacePanelProps } from '@directorcraft/surface';
-import { OBJECTIVE_ID, selectCrew } from './model';
+import { LiveInspector } from './live/LiveInspector';
+import { OBJECTIVE_ID, isLiveMode, selectCrew } from './model';
 import { workerRefOf } from './workers';
 import { stateWord } from './ui';
 
 export { LIVE_STATUS } from './ui';
-export { DocumentsPanel } from './documents';
-export { QueuePanel } from './work';
-export { ReportPanel } from './report-panel';
-export { WorkersPanel } from './workers-panel';
+import { DocumentsPanel as Documents } from './documents';
+import { QueuePanel as Queue } from './work';
+import { ReportPanel as Report } from './report-panel';
+import { WorkersPanel as Workers } from './workers-panel';
+
+/** The Local simulator's panels step aside in Live mode: workers, documents and the report belong to the simulator. */
+const localOnly = (C: ComponentType<SurfacePanelProps>): ComponentType<SurfacePanelProps> =>
+  function LocalOnly(p) {
+    return isLiveMode(p.api.view.state) ? null : <C {...p} />;
+  };
+export const DocumentsPanel = localOnly(Documents);
+export const QueuePanel = localOnly(Queue);
+export const ReportPanel = localOnly(Report);
+export const WorkersPanel = localOnly(Workers);
 
 /** Extra inspector content for the current selection: task facts only (no map coordinates or ids). */
 export function CrewInspector({ api }: SurfacePanelProps) {
+  if (isLiveMode(api.view.state)) return <LiveInspector api={api} />;
   const crew = selectCrew(api.view.state);
   const sel = api.selection;
   if (!sel.length) return <div data-testid="crew-inspector" className="crew-dim">Select a worker on the map to see its documents and results here.</div>;

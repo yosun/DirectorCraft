@@ -19,7 +19,9 @@ const createBucket = (core: Core, commandId: string, name: string, pt = SHORE_PT
 };
 const edit = (core: Core, commandId: string, capability: 'edit-bucket' | 'edit-rds', entityId: string, args: unknown) =>
   core.dispatch({ commandId, domain: 'aws', capability, entityIds: [entityId], args, origin: 'command-card' });
+/** Delete is a proposal: the change set waits until it is approved (the newest waiting one when no id is given). */
 const del = (core: Core, commandId: string, entityId: string) => core.dispatch({ commandId, domain: 'aws', capability: 'delete-resource', entityIds: [entityId], args: {}, origin: 'command-card' });
+const approve = (core: Core, commandId: string) => core.dispatch({ commandId, domain: 'aws', capability: 'approve-change-set', entityIds: [], args: {}, origin: 'command-card' });
 const rdsList = (core: Core) => core.view().entities({ archetype: ARCH.rds });
 const bucketList = (core: Core) => core.view().entities({ archetype: ARCH.bucket });
 
@@ -40,7 +42,9 @@ describe('RDS creation (R-s per-archetype placement)', () => {
   it('is in the palette (search rds / database); EC2 and subnets are not creatable', () => {
     const { core } = mkAws();
     for (const q of ['rds', 'database']) expect(core.registry.searchArchetypes(q, 'aws').map((x) => x.archetype.id)).toContain(ARCH.rds);
-    for (const q of ['ec2', 'subnet']) expect(core.registry.searchArchetypes(q, 'aws').map((x) => x.archetype.id)).toEqual([]);
+    // EC2 instances and Lambda functions are creatable from the palette since stage 2; subnets still are not.
+    expect(core.registry.searchArchetypes('ec2', 'aws').map((x) => x.archetype.id)).toEqual(['AWS::EC2::Instance']);
+    expect(core.registry.searchArchetypes('subnet', 'aws').map((x) => x.archetype.id)).toEqual([]);
   });
 
   it('placement preview: valid only in a private subnet, with a reason everywhere else', () => {
@@ -183,6 +187,10 @@ describe('Delete resource (R-s)', () => {
     expect(createBucket(core, 'dup', 'my-bucket', { x: 20, y: 8 }).ok).toBe(false);
     const r = del(core, 'del1', 'b1:bucket');
     expect(r.ok && r.outcome).toMatchObject({ state: 'confirmed' });
+    // Nothing is deleted by the command itself: it only proposes a change set, which waits for a person.
+    expect(calls.map((c) => c.operation)).toEqual(['provisionBucket']);
+    expect(bucketList(core).map((b) => b.id)).toEqual(['b1:bucket']);
+    expect(approve(core, 'ok1').ok).toBe(true);
     expect(calls.map((c) => c.operation)).toEqual(['provisionBucket', 'deleteResource']);
     expect(bucketList(core)).toEqual([]);
     expect(core.view().edges({ from: 'b1:bucket' })).toEqual([]);
@@ -194,6 +202,7 @@ describe('Delete resource (R-s)', () => {
     const { core, calls } = mkAws();
     createRds(core, 'd1', 'orders-db');
     expect(del(core, 'x1', 'd1:rds').ok).toBe(true);
+    expect(approve(core, 'ok1').ok).toBe(true);
     expect(rdsList(core).map((r) => r.id)).toEqual([ID.rds]);
     const hash = core.probe.hash();
     const n = calls.length;
@@ -212,8 +221,8 @@ describe('Delete resource (R-s)', () => {
     expect(!u.ok && u.rejection.code).toBe('not_undoable');
     expect(core.registry.capability('aws', 'delete-resource')?.label).toMatch(/cannot be undone/);
     expect(deleteConfirmText({ id: 'b1:bucket', archetype: ARCH.bucket, label: 'my-bucket' })).toMatch(/Delete bucket "my-bucket"\? .*cannot be undone.*name becomes free/);
-    for (const c of ['reinforce', 'scale-in', 'terminate', 'create-bucket', 'create-rds', 'edit-bucket', 'edit-rds', 'delete-resource']) expect(IRREVERSIBLE_NOTE[c]).toMatch(/^Cannot be undone/);
-    for (const c of ['reinforce', 'scale-in', 'terminate', 'create-bucket', 'create-rds', 'edit-bucket', 'edit-rds', 'delete-resource']) expect(core.registry.capability('aws', c)?.undo).toBeUndefined();
+    for (const c of ['reinforce', 'scale-in', 'terminate', 'set-desired-capacity', 'terminate-instance', 'create-bucket', 'create-rds', 'edit-bucket', 'edit-rds', 'delete-resource']) expect(IRREVERSIBLE_NOTE[c]).toMatch(/^Cannot be undone/);
+    for (const c of ['reinforce', 'scale-in', 'terminate', 'set-desired-capacity', 'terminate-instance', 'create-bucket', 'create-rds', 'edit-bucket', 'edit-rds', 'delete-resource']) expect(core.registry.capability('aws', c)?.undo).toBeUndefined();
   });
 
   it('replay and reload never delete twice, never re-create, and submit nothing; a late duplicate delete observation is harmless', () => {

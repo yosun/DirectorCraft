@@ -78,7 +78,7 @@ function exploreTarget(m: Mind): { x: number; y: number } | null {
 /** Does the AI lack nodes of a resource it needs, or a place to expand to, because the ground is unexplored? */
 function needExplore(m: Mind): boolean {
   for (const r of m.rx.ruleset.resources) if (r.nodeRole !== 'node-vent' && !m.view.nodes.some((n) => n.node?.resource === r.id)) return true;
-  // exploring for an expansion only when one is about to be wanted: the army is big, or the mines are running out
+  // exploring for an expansion only when one is about to be wanted: the army has started, or the mines are running out
   const hallWanted = m.view.halls.length + m.view.sites.filter((x) => x.role === 'town-hall').length < m.prm.maxBases && (armyCount(m) >= 12 || starving(m));
   return hallWanted && !expansionNode(m);
 }
@@ -102,7 +102,16 @@ export function runScout(m: Mind): void {
     s.leg = 0;
     fresh = true;
   }
-  if (!fresh && unit.orders.length > 0) return;
+  if (!fresh && unit.orders.length > 0) {
+    // a scout that has been walking for 1,500 ticks is stuck (a blocked point, a far corner): send it home and free the job
+    if (m.tick > (m.ai.wait['scout:until'] ?? 0) && m.budget > 0) {
+      issue(m, { type: 'move', ids: [unit.id], x: m.view.home.x, y: m.view.home.y, queue: false, formation: false });
+      s.id = 0;
+      m.ai.wait['scout'] = m.tick + 300;
+    }
+    return;
+  }
+  m.ai.wait['scout:until'] = m.tick + 1500;
   // the unit is idle: give it the next job
   if (wantEnemy) {
     const starts: Array<[number, number]> = [];

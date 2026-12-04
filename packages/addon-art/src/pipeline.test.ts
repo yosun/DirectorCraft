@@ -183,6 +183,26 @@ describe('rejection criteria and retry budget', () => {
     expect(s.costUsd).toBeCloseTo(0.24, 4);
   });
 
+  it('names the earlier picture on every redraw after a rejected one, so hosted generation can draw it again for nothing', async () => {
+    const { pipeline, gw, req } = await setup((n, e, i) => (n < 2 ? badImage() : goodImage(n, e, i)));
+    await pipeline.run({ ...req, slots: req.slots.slice(0, 1) }, { confirmed: true });
+    expect(gw.runs.map((r) => r.redrawOf)).toEqual([undefined, 'req-0', 'req-1']);
+  });
+
+  it('does not name an earlier picture when the earlier attempt drew nothing', async () => {
+    let first = true;
+    const { pipeline, gw, req } = await setup((n, e, i) => {
+      if (first) {
+        first = false;
+        throw new Error('the model returned a file nobody can read');
+      }
+      return goodImage(n, e, i);
+    });
+    await pipeline.run({ ...req, slots: req.slots.slice(0, 1) }, { confirmed: true });
+    expect(gw.runs[0]?.redrawOf).toBeUndefined();
+    expect(gw.runs[1]?.redrawOf).toBeUndefined();
+  });
+
   it('after the primary attempts it tries the fallback model once', async () => {
     const { pipeline, gw, req } = await setup((n, e, i) => (n < 3 ? badImage() : goodImage(n, e, i)));
     const { slots } = await pipeline.run({ ...req, slots: req.slots.slice(0, 1) }, { confirmed: true });

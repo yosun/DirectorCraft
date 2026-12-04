@@ -1,0 +1,732 @@
+/* RTS layers of the surface (D2). Everything here applies only to DOM that the opt-in features render. Colours: theme variables only. */
+.dc-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Command card grid (G-RTS-52) */
+.dc-cc {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.dc-cc-grid {
+  display: grid;
+  gap: 4px;
+  grid-auto-rows: minmax(46px, auto);
+}
+.dc-cc-cell {
+  position: relative;
+  min-width: 0;
+}
+.dc-cc-btn {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 46px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 2px 3px;
+  text-align: center;
+}
+.dc-cc-btn[aria-disabled='true'] {
+  border-style: dashed;
+  color: var(--dc-text-dim);
+  cursor: not-allowed;
+}
+.dc-cc-btn[data-confirming='true'] {
+  outline: 2px solid var(--dc-warn);
+}
+.dc-icon {
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.dc-icon-text {
+  font-weight: 700;
+  font-size: 12px;
+  color: var(--dc-accent);
+}
+.dc-cc-label {
+  font-size: 11px;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+.dc-cc-key {
+  position: absolute;
+  top: 1px;
+  right: 2px;
+  font: 10px/1 var(--dc-font);
+  padding: 1px 2px;
+  border: 1px solid var(--dc-panel-edge);
+  border-radius: 2px;
+  background: var(--dc-world-bg);
+  color: var(--dc-text);
+}
+.dc-cc-cost {
+  font-size: 10px;
+  color: var(--dc-text-dim);
+}
+.dc-cc-tip {
+  position: fixed;
+  /* a tip is read, never pointed at: it cannot be hovered, so it never stays under the pointer over a card cell (G-RTS-170) */
+  pointer-events: none;
+  z-index: 60;
+  width: max-content;
+  max-width: 240px;
+  padding: 6px 8px;
+  font-size: 12px;
+}
+.dc-cc-tip p {
+  margin: 2px 0;
+}
+.dc-cc-req {
+  margin: 2px 0;
+  padding-left: 14px;
+}
+.dc-cc-req [data-met='false'] {
+  color: var(--dc-bad);
+}
+.dc-cc-req [data-met='true'] {
+  color: var(--dc-ok);
+}
+.dc-cc-warn,
+.dc-cc-why {
+  color: var(--dc-warn);
+}
+.dc-cc-support {
+  color: var(--dc-text-dim);
+}
+.dc-cc-support[data-support='simulated'] b {
+  color: var(--dc-warn);
+}
+.dc-cc-support[data-support='implemented'] b {
+  color: var(--dc-ok);
+}
+.dc-cc-status {
+  min-height: 1.35em;
+  font-size: 11px;
+  color: var(--dc-warn);
+}
+.dc-cc-subs {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+/* Key help and key settings (G-RTS-53, G-RTS-73) */
+.dc-help-keys {
+  max-height: 30vh;
+}
+.dc-help-keyrow {
+  display: contents;
+}
+.dc-help-keys kbd,
+.dc-keys kbd {
+  font: 11px/1 var(--dc-font);
+  padding: 2px 4px;
+  border: 1px solid var(--dc-panel-edge);
+  border-radius: 2px;
+  background: var(--dc-world-bg);
+  color: var(--dc-text);
+}
+.dc-keys {
+  position: absolute;
+  z-index: 50;
+  top: 90px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(560px, calc(100% - 16px));
+  max-height: 75vh;
+  display: grid;
+  gap: 6px;
+  grid-template-rows: auto auto auto auto minmax(0, 1fr) auto;
+  padding: 8px 10px;
+}
+.dc-keys-list {
+  overflow: auto;
+  min-height: 0;
+}
+.dc-keys-rows {
+  list-style: none;
+  margin: 0 0 6px;
+  padding: 0;
+  display: grid;
+  gap: 3px;
+}
+.dc-keys-rows li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 6px;
+  align-items: center;
+}
+.dc-keys-rows li > small.dc-err {
+  grid-column: 1 / -1;
+}
+
+/* Placement ghost drawn by the surface (G-RTS-54): colour says valid or not, the banner says why */
+.dc-ghost {
+  position: absolute;
+  z-index: 5;
+  pointer-events: none;
+  border: 2px dashed var(--dc-bad);
+  color: var(--dc-bad);
+}
+.dc-ghost::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: currentColor;
+  opacity: 0.22;
+}
+.dc-ghost[data-valid='true'] {
+  border-color: var(--dc-ok);
+  color: var(--dc-ok);
+}
+.dc-palette-why {
+  display: block;
+  color: var(--dc-warn);
+}
+
+/* HUD slots, alerts, clock controls and the overlay (G-RTS-59, 60, 66) */
+.dc-hudtop {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 0 6px;
+  padding: 3px 8px;
+}
+.dc-selgrid ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 3px;
+}
+.dc-selgrid-btn {
+  width: 100%;
+  aspect-ratio: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 0 3px;
+  min-height: 26px;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 11px;
+  line-height: 1.1;
+}
+/* The kind is the main word and shortens with an ellipsis when the cell is narrow; the number after it stays whole. */
+.dc-selgrid-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dc-selgrid-id {
+  flex: none;
+  font-size: 10px;
+  color: var(--dc-text-dim);
+}
+.dc-selgrid-btn .dc-icon {
+  width: 16px;
+  height: 16px;
+}
+.dc-selgrid-btn[data-flagged='true'] {
+  border-color: var(--dc-warn);
+  border-style: dashed;
+}
+.dc-alerts {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: 0 6px;
+  padding: 0 8px;
+  min-height: 0;
+}
+.dc-alerts-log {
+  flex: 1;
+}
+.dc-alerts ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+}
+.dc-alerts li[data-kind='attack'] {
+  color: var(--dc-bad);
+}
+.dc-alerts li[data-kind='warn'] {
+  color: var(--dc-warn);
+}
+.dc-alerts li[data-kind='complete'] {
+  color: var(--dc-ok);
+}
+.dc-clock {
+  display: inline-flex;
+  gap: 4px;
+}
+.dc-overlay {
+  position: absolute;
+  z-index: 45;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(420px, calc(100% - 24px));
+  max-height: calc(100% - 24px);
+  overflow: auto;
+  padding: 10px 12px;
+}
+
+.dc-strips {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+/* RTS tokens at work in the HUD (G-RTS-68) */
+.dc-hud[data-hud='realtime'] .dc-minimap canvas {
+  background: var(--dc-minimap-bg);
+}
+.dc-selgrid-btn {
+  outline: 1px solid var(--dc-sel-ring);
+  outline-offset: -1px;
+}
+
+/* A 3x3 card plus its title, kind buttons and status line needs more height than the generic HUD (G-RTS-59). Not checked in a browser: no host page mounts an RTS domain yet. */
+.dc-hud[data-hud='realtime'] {
+  height: max(clamp(210px, 28vh, 260px), calc(var(--dc-minimap-h, 0px) + 64px));
+}
+
+/* ======================================================================================================================
+   Real-time layout (D3, G-RTS-146): only under `.dc-surface[data-layout='realtime']`, which a domain gets by registering surfaceOptions.
+   The map takes the window; a one-row top bar (resources, clock, panel toggles); a bottom band of fixed height holds the minimap,
+   the selection and the command card; Orders, Queue, Units and Details open in a drawer beside the map. Phones (<= 760 px) keep
+   the stacked layout. Colours: theme variables only.
+   ====================================================================================================================== */
+.dc-drawer-toggles {
+  display: inline-flex;
+  gap: 4px;
+}
+.dc-surface[data-layout='realtime'] {
+  --dc-band-h: clamp(112px, 16.6vh, 26vh);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.dc-surface[data-layout='realtime'] .dc-top {
+  padding: 2px 6px;
+  gap: 4px 4px;
+}
+.dc-surface[data-layout='realtime'] .dc-top .dc-btn {
+  min-height: 24px;
+  padding: 0 8px;
+}
+.dc-surface[data-layout='realtime'] .dc-top > * {
+  flex: none;
+}
+.dc-surface[data-layout='realtime'] .dc-top .dc-help-btn {
+  width: 24px;
+  padding: 0;
+}
+.dc-surface[data-layout='realtime'] .dc-top > strong {
+  /* the host's tab already names the game; the region keeps its accessible name */
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+/* A domain's own panel in the bar (clock, new game) gives up its frame and padding so the bar stays one row. */
+.dc-surface[data-layout='realtime'] .dc-top [data-slot='controls'] :is(div, section, p) {
+  padding: 0 2px;
+  border-width: 0;
+  background: transparent;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+.dc-surface[data-layout='realtime'] .dc-top .dc-spacer {
+  flex: 0 0 0;
+}
+/* Resources sit in the top bar and take the room that is left and keep their whole text (a second row if it does not fit); a note longer than the room that is left still ends in an ellipsis. */
+.dc-surface[data-layout='realtime'] .dc-hudtop {
+  flex: 1 1 280px;
+  min-width: min-content; /* the figures and the note stay whole: when they do not fit beside the controls the bar takes a second row (G-RTS-160) */
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+.dc-surface[data-layout='realtime'] .dc-hudtop section {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  padding: 2px 4px;
+  border-width: 0;
+  background: transparent;
+  min-width: 0;
+  white-space: nowrap;
+}
+.dc-surface[data-layout='realtime'] .dc-hudtop section > * {
+  flex: 0 0 auto;
+}
+.dc-surface[data-layout='realtime'] .dc-hudtop section > :last-child {
+  flex: 0 1 auto;
+  min-width: 0;
+  display: flex;
+  gap: 0 4px;
+}
+/* only the trailing note of a status gives way (ellipsis); the figures before it stay whole */
+.dc-surface[data-layout='realtime'] .dc-hudtop section > :last-child > * {
+  flex: none;
+}
+.dc-surface[data-layout='realtime'] .dc-hudtop section > :last-child > :last-child:not(:first-child) {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dc-surface[data-layout='realtime'] .dc-hudtop ul {
+  flex-wrap: nowrap;
+}
+
+.dc-surface[data-layout='realtime'] .dc-main {
+  grid-template-columns: minmax(0, 1fr);
+  padding: 3px 6px 0;
+}
+.dc-surface[data-layout='realtime'] .dc-main[data-drawer='true'] {
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 300px);
+}
+.dc-surface[data-layout='realtime'] .dc-center {
+  position: relative;
+  grid-template-rows: minmax(0, 1fr);
+  gap: 0;
+}
+.dc-surface[data-layout='realtime'] .dc-viewport {
+  min-height: 0;
+}
+.dc-surface[data-layout='realtime'] .dc-side[data-open='false'],
+.dc-surface[data-layout='realtime'] .dc-drawer-item[data-open='false'] {
+  display: none;
+}
+
+/* Hint, last result and alerts: one short line each, over the foot of the map, left of centre. Text lets clicks through to the map; buttons take them. */
+.dc-surface[data-layout='realtime'] .dc-msgs {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  width: min(760px, calc(100% - 12px));
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  pointer-events: none;
+}
+.dc-surface[data-layout='realtime'] .dc-msgs button {
+  pointer-events: auto;
+}
+.dc-surface[data-layout='realtime'] .dc-msgs > * {
+  max-width: 100%;
+  margin: 0;
+  min-height: 0;
+  padding: 1px 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: color-mix(in srgb, var(--dc-panel) 94%, transparent);
+  border: 1px solid var(--dc-panel-edge);
+  border-radius: var(--dc-radius);
+  box-shadow: none;
+}
+.dc-surface[data-layout='realtime'] .dc-msgs > .dc-alerts:not(:has(li)) {
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+}
+.dc-surface[data-layout='realtime'] .dc-msgs .dc-alerts ul {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  gap: 1px;
+}
+.dc-surface[data-layout='realtime'] .dc-msgs .dc-alerts li {
+  white-space: nowrap;
+}
+/* the hint already says what the result line says: keep the result line for screen readers only */
+.dc-surface[data-layout='realtime'] .dc-msgs:has(.dc-hint[data-hint-kind='result']) .dc-result {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  clip: rect(0 0 0 0);
+}
+.dc-surface[data-layout='realtime'] .dc-msgs .dc-hint {
+  align-self: flex-start;
+}
+.dc-surface[data-layout='realtime'] .dc-msgs .dc-btn {
+  padding-top: 0;
+  padding-bottom: 0;
+  min-height: 24px;
+}
+
+/* The bottom band: minimap, selection, command card. Fixed height, never more than a quarter of the window. */
+@media (min-width: 761px) {
+  .dc-surface[data-layout='realtime'] .dc-hud {
+    grid-template-columns: auto minmax(0, 1fr) minmax(280px, 38%);
+    height: var(--dc-band-h);
+    max-height: 26vh;
+    padding: 4px 6px;
+    gap: 6px;
+  }
+  .dc-surface[data-layout='realtime'] .dc-hud > * {
+    padding: 4px 6px;
+  }
+  .dc-surface[data-layout='realtime'] .dc-hud .dc-minimap {
+    display: block;
+  }
+  .dc-surface[data-layout='realtime'] .dc-minimap .dc-title,
+  .dc-surface[data-layout='realtime'] .dc-card .dc-card-title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .dc-surface[data-layout='realtime'] .dc-minimap {
+    overflow: hidden;
+  }
+  .dc-surface[data-layout='realtime'] .dc-minimap canvas {
+    height: calc(var(--dc-band-h) - 24px);
+    width: calc((var(--dc-band-h) - 24px) * var(--dc-minimap-ar, 1));
+    max-width: 100%;
+  }
+  .dc-surface[data-layout='realtime'] .dc-portrait {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    align-content: flex-start;
+    gap: 2px 8px;
+  }
+  .dc-surface[data-layout='realtime'] .dc-portrait .dc-art {
+    width: 56px;
+    height: 56px;
+  }
+  .dc-surface[data-layout='realtime'] .dc-portrait > strong,
+  .dc-surface[data-layout='realtime'] .dc-portrait > small {
+    flex: 1 1 90px;
+  }
+  /* Up to 24 selected units: a compact wireframe grid (short buttons, not squares) with the domain's selection summary beside it, so the band does not scroll. */
+  .dc-surface[data-layout='realtime'] .dc-portrait .dc-selgrid {
+    flex: 1 1 55%;
+    min-width: 0;
+  }
+  .dc-surface[data-layout='realtime'] .dc-selgrid-btn {
+    aspect-ratio: auto;
+    height: 24px;
+    min-height: 24px;
+  }
+  .dc-surface[data-layout='realtime'] .dc-portrait > [data-slot='selection'] {
+    flex: 1 1 150px;
+    min-width: 0;
+  }
+  .dc-surface[data-layout='realtime'] .dc-card {
+    display: block;
+  }
+  .dc-surface[data-layout='realtime'] .dc-cc {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 2px 4px;
+    align-items: start;
+  }
+  .dc-surface[data-layout='realtime'] .dc-cc > * {
+    grid-column: 1 / -1;
+  }
+  .dc-surface[data-layout='realtime'] .dc-cc-subs {
+    grid-column: 1;
+    flex-direction: column;
+    flex-wrap: nowrap;
+  }
+  .dc-surface[data-layout='realtime'] .dc-cc-subs + .dc-cc-grid {
+    grid-column: 2;
+  }
+  .dc-surface[data-layout='realtime'] .dc-cc-grid {
+    grid-auto-rows: 26px;
+    gap: 3px;
+  }
+  .dc-surface[data-layout='realtime'] .dc-cc-btn {
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 22px minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
+    align-content: center;
+    column-gap: 4px;
+    row-gap: 0;
+    justify-items: start;
+    text-align: left;
+    padding: 0 3px;
+  }
+  .dc-surface[data-layout='realtime'] .dc-cc-btn .dc-icon {
+    grid-row: 1 / span 2;
+    width: 22px;
+    height: 18px;
+    align-self: center;
+  }
+  .dc-surface[data-layout='realtime'] .dc-cc-btn .dc-icon-text {
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  .dc-surface[data-layout='realtime'] .dc-cc-label {
+    grid-column: 2;
+    grid-row: 1;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow-wrap: anywhere;
+    line-height: 1.05;
+  }
+  .dc-surface[data-layout='realtime'] .dc-cc-btn:has(.dc-cc-cost) .dc-cc-label {
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+  }
+  .dc-surface[data-layout='realtime'] .dc-cc-btn:not(:has(.dc-cc-cost)) .dc-cc-label {
+    grid-row: 1 / span 2;
+    align-self: center;
+  }
+  .dc-surface[data-layout='realtime'] .dc-cc-cost {
+    grid-column: 2;
+    grid-row: 2;
+    line-height: 1;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .dc-surface[data-layout='realtime'] .dc-cc-key {
+    position: static;
+    grid-column: 3;
+    grid-row: 1 / span 2;
+    align-self: center;
+  }
+  .dc-surface[data-layout='realtime'] .dc-cc-btn:focus-visible {
+    outline-offset: -3px;
+  }
+  .dc-surface[data-layout='realtime'] .dc-cc-status {
+    min-height: 0;
+    line-height: 1.2;
+  }
+}
+
+/* Dialogs sit in the middle of the window over the map and scroll only when the window itself is too small. */
+.dc-surface[data-layout='realtime'] .dc-overlay {
+  position: fixed;
+  z-index: 50;
+  width: min(480px, calc(100vw - 16px));
+  max-height: calc(100vh - 16px);
+  box-shadow: inset var(--dc-bevel) var(--dc-bevel) 0 var(--dc-panel-hi), inset calc(var(--dc-bevel) * -1) calc(var(--dc-bevel) * -1) 0 var(--dc-panel-lo), 0 0 0 100vmax color-mix(in srgb, var(--dc-bg) 60%, transparent);
+}
+.dc-surface[data-layout='realtime'] .dc-overlay label {
+  grid-template-columns: minmax(0, 1fr);
+}
+.dc-surface[data-layout='realtime'] .dc-overlay select,
+.dc-surface[data-layout='realtime'] .dc-overlay input {
+  max-width: 100%;
+  min-width: 0;
+}
+.dc-surface[data-layout='realtime'] .dc-keys {
+  top: 40px;
+  max-height: calc(100% - 56px);
+  overflow: auto;
+}
+.dc-surface[data-layout='realtime'] .dc-reset {
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+
+/* Phones keep the stacked layout: the drawer toggles go, every panel shows below the map, messages flow in the page. */
+@media (max-width: 760px) {
+  .dc-surface[data-layout='realtime'] .dc-drawer-toggles {
+    display: none;
+  }
+  .dc-surface[data-layout='realtime'] .dc-side[data-open='false'],
+  .dc-surface[data-layout='realtime'] .dc-drawer-item[data-open='false'] {
+    display: block;
+  }
+  .dc-surface[data-layout='realtime'] .dc-side[data-open='false'] {
+    display: flex;
+  }
+  .dc-surface[data-layout='realtime'] .dc-msgs {
+    position: static;
+    width: auto;
+    margin-top: 4px;
+  }
+  .dc-surface[data-layout='realtime'] .dc-msgs > * {
+    white-space: normal;
+  }
+  .dc-surface[data-layout='realtime'] .dc-center {
+    grid-template-rows: 300px auto;
+  }
+  /* Map first, then the minimap, selection and commands, then the Orders, Inspector, Queue and Entities panels: a phone-sized window reaches the minimap without scrolling past the side panels (G-RTS-176). */
+  .dc-surface[data-layout='realtime'] {
+    grid-template-rows: none;
+    grid-auto-rows: auto;
+  }
+  .dc-surface[data-layout='realtime'] .dc-main {
+    display: contents;
+  }
+  .dc-surface[data-layout='realtime'] .dc-center {
+    order: 1;
+    margin: 3px 6px 0; /* the padding of .dc-main, which no longer has a box */
+  }
+  .dc-surface[data-layout='realtime'] .dc-hud {
+    order: 2;
+  }
+  .dc-surface[data-layout='realtime'] .dc-side {
+    order: 3;
+    margin: 0 6px;
+  }
+  .dc-surface[data-layout='realtime'] .dc-hudtop {
+    flex-basis: 100%;
+  }
+  .dc-surface[data-layout='realtime'] .dc-hudtop section {
+    flex-wrap: wrap;
+    white-space: normal;
+  }
+  .dc-surface[data-layout='realtime'] .dc-hud {
+    height: auto;
+  }
+  /* The minimap stays in the stacked layout (G-RTS-176): the first panel under the map, a compact box so a phone-sized window can jump across the map. */
+  .dc-surface[data-layout='realtime'] .dc-hud .dc-minimap {
+    display: block;
+  }
+  .dc-surface[data-layout='realtime'] .dc-minimap canvas {
+    display: block;
+    width: min(100%, 200px);
+    height: auto;
+    aspect-ratio: var(--dc-minimap-ar, 1);
+  }
+  .dc-surface[data-layout='realtime'] .dc-overlay {
+    max-height: calc(100vh - 16px);
+  }
+}

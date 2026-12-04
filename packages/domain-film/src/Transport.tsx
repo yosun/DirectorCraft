@@ -1,7 +1,9 @@
 /// <reference path="./css.d.ts" />
-import { useSyncExternalStore } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import type { SurfacePanelProps } from '@directorcraft/surface';
 import { filmState } from './film';
+import { explain } from './panels';
+import { MAX_SHOT_LENGTH, MIN_SHOT_LENGTH } from './shot';
 import { scenePlayer } from './player';
 import { STEP_SECONDS } from './playback';
 import './film.css';
@@ -28,20 +30,31 @@ export function Transport({ api }: SurfacePanelProps) {
     scenePlayer.setPlaying(false);
     seek(0);
   };
+  // The shot length can be typed right here (1 to 60 s); the Shot panel has the same control. Enter or leaving the field applies it.
+  const [lengthDraft, setLengthDraft] = useState<string | null>(null);
+  const [lengthError, setLengthError] = useState('');
+  const applyLength = () => {
+    if (lengthDraft === null) return;
+    const seconds = Number(lengthDraft);
+    if (lengthDraft.trim() === '' || seconds === duration) return void (setLengthDraft(null), setLengthError(''));
+    const r = api.dispatch({ capability: 'set-shot-length', entityIds: [], args: { seconds } });
+    setLengthError(explain(r));
+    if (r.ok) setLengthDraft(null);
+  };
   const step = (dir: 1 | -1) => seek(scenePlayer.step(dir, duration, api.playhead));
   return (
-    <div role="group" aria-label="Scene player" data-testid="film-transport" data-playing={playing} data-looping={looping} data-time={api.playhead} style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+    <div role="group" aria-label="Scene player" data-testid="film-transport" data-playing={playing} data-looping={looping} data-time={api.playhead} className="film-transport">
       <button type="button" className="dc-btn" data-testid="transport-play" onClick={play} aria-pressed={playing}>
-        {playing ? 'Pause' : 'Play shot'}
+        <span className="film-transport-icon" data-symbol={playing ? 'pause' : 'play'} aria-hidden="true" />{playing ? 'Pause' : 'Play shot'}
       </button>
-      <button type="button" className="dc-btn" data-testid="transport-stop" onClick={stop}>
-        Stop
+      <button type="button" className="dc-btn" data-testid="transport-stop" aria-label="Stop" title="Stop" onClick={stop}>
+        <span className="film-transport-icon" data-symbol="stop" aria-hidden="true" />
       </button>
       <button type="button" className="dc-btn" data-testid="transport-step-back" aria-label={`Step back ${STEP_SECONDS} seconds`} title={`Back ${STEP_SECONDS} s`} onClick={() => step(-1)}>
-        ◀ Step
+        <span className="film-transport-icon" data-symbol="back" aria-hidden="true" />
       </button>
       <button type="button" className="dc-btn" data-testid="transport-step-forward" aria-label={`Step forward ${STEP_SECONDS} seconds`} title={`Forward ${STEP_SECONDS} s`} onClick={() => step(1)}>
-        Step ▶
+        <span className="film-transport-icon" data-symbol="next" aria-hidden="true" />
       </button>
       <button type="button" className="dc-btn" data-testid="transport-loop" aria-pressed={looping} title="Repeat the shot when it reaches the end" onClick={() => scenePlayer.setLooping(!looping)}>
         Loop
@@ -60,9 +73,36 @@ export function Transport({ api }: SurfacePanelProps) {
           seek(Number(e.target.value));
         }}
       />
-      <span data-testid="transport-time" style={{ font: '12px ui-monospace, monospace', color: 'var(--dc-text-dim)' }}>
+      <span data-testid="transport-time" className="film-clock">
         {api.playhead.toFixed(2)}s / {duration.toFixed(1)}s
       </span>
+      <label className="film-length" title={`Shot length in seconds, ${MIN_SHOT_LENGTH} to ${MAX_SHOT_LENGTH}. Press Enter to apply.`}>
+        <span>Length</span>
+        <input
+          type="number"
+          className="film-num film-length-input"
+          data-testid="transport-length"
+          aria-label="Shot length in seconds"
+          min={MIN_SHOT_LENGTH}
+          max={MAX_SHOT_LENGTH}
+          step={1}
+          value={lengthDraft ?? String(duration)}
+          onChange={(e) => (setLengthDraft(e.target.value), setLengthError(''))}
+          onBlur={applyLength}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              applyLength();
+            }
+          }}
+        />
+        <span>s</span>
+      </label>
+      {lengthError && (
+        <span role="alert" className="film-error film-length-error">
+          {lengthError}
+        </span>
+      )}
     </div>
   );
 }

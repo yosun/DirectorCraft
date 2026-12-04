@@ -18,7 +18,14 @@ describe.each(RULESETS)('capabilities %s', (id) => {
     const have = new Set(caps(g).map((c) => c.id));
     const orders = ['move', 'attack-move', 'attack', 'patrol', 'hold', 'stop', 'follow', 'harvest', 'return-cargo', 'repair', 'cancel-train', 'cancel-build', 'rally', 'set-stance', 'self-destruct'];
     for (const o of orders) expect(have, o).toContain(o);
-    for (const b of rs.buildings) expect(have, `build-${b.id}`).toContain(`build-${b.id}`);
+    const tiers = new Set(rs.buildings.flatMap((b) => (b.upgradesTo ? [b.upgradesTo] : [])));
+    for (const b of rs.buildings) {
+      if (tiers.has(b.id)) expect(have.has(`build-${b.id}`), `${b.id} is reached by upgrading, not built`).toBe(false);
+      else expect(have, `build-${b.id}`).toContain(`build-${b.id}`);
+    }
+    for (const b of rs.buildings.filter((x) => x.upgradesTo)) expect(have, `upgrade-${b.upgradesTo}`).toContain(`upgrade-${b.upgradesTo}`);
+    for (const o of ['load', 'unload', 'unload-here']) expect(have, o).toContain(o);
+    for (const s of rs.spells.filter((x) => x.target === 'unit' && (x.effect.kind === 'heal' || x.effect.kind === 'damage'))) expect(have, `autocast-${s.id}`).toContain(`autocast-${s.id}`);
     for (const u of rs.units.filter((x) => rs.buildings.some((b) => b.produces.includes(x.id)))) expect(have, `train-${u.id}`).toContain(`train-${u.id}`);
     for (const u of rs.upgrades) expect(have, `research-${u.id}`).toContain(`research-${u.id}`);
     for (const s of rs.spells) expect(have, `cast-${s.id}`).toContain(`cast-${s.id}`);

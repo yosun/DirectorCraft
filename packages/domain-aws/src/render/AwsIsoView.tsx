@@ -1,69 +1,38 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import type { SurfaceRendererProps } from '@directorcraft/surface';
 import { ID } from '../ids';
-import { SHORE as SHORE_TILES, SUBNET_RECTS } from '../layout';
 import { selectFleet } from '../state';
-import { PING_MS, PULSE_MS, SPAWN_MS } from './anim';
-import { BODY_BOX, RING, SERVICE_NAME, drawBody, groundLabel, measureLabel } from './art';
-import { ZOOM_STEP, applyView, centerOn, mapView, panBy, zoomAt } from './camera';
-import { minimapGeom, renderMinimap } from './minimap';
-import { createEngine, makeContract, place, syncAnim, type Engine, type Placed } from './engine';
-import { BODY_K, fitCamera, project, type Pt } from './iso';
-import { screenToTile, tileHeight } from './map';
-import { buildScene, kindOf, type Scene } from './scene';
-import { drawTerrain, type TerrainTokens } from './terrain';
-
-interface Tokens extends TerrainTokens {
-  select: string;
-  target: string;
-  ok: string;
-  bad: string;
-  warn: string;
-  accent: string;
-  text: string;
-}
-
-const EDGE_STYLE: Record<string, { color: string; dash: number[]; w: number }> = {
-  'alias-of': { color: '#c9a8ff', dash: [], w: 2 },
-  'has-listener': { color: '#c9a8ff', dash: [2, 3], w: 1.5 },
-  'forwards-to': { color: '#c9a8ff', dash: [], w: 2 },
-  'routes-to': { color: '#ffd166', dash: [], w: 1.6 },
-  queries: { color: '#7aa2ff', dash: [5, 3], w: 1.4 },
-  'launched-from': { color: '#ffb066', dash: [4, 4], w: 1.5 },
-  'member-of': { color: '#ff9f43', dash: [2, 5], w: 1.2 },
-  in: { color: '#86efac', dash: [7, 4], w: 1.6 },
-};
-
-/** Theme comes only from CSS variables (INV-015). Fallbacks are used only when a variable is absent. */
-function readTokens(el: Element): Tokens {
-  const cs = getComputedStyle(el);
-  const v = (n: string, fb: string) => cs.getPropertyValue(n).trim() || fb;
-  return {
-    bg: v('--dc-world-bg', '#14283a'),
-    ground: v('--dc-world-ground', '#3a5434'),
-    grid: v('--dc-world-grid', '#2a3a2a'),
-    select: v('--dc-select', '#7CFC00'),
-    target: v('--dc-target', '#ff5a36'),
-    ok: v('--dc-ok', '#3ddc84'),
-    bad: v('--dc-bad', '#ff4d4d'),
-    warn: v('--dc-warn', '#ffb020'),
-    accent: v('--dc-accent', '#ffd166'),
-    text: v('--dc-text', '#f2efe6'),
-  };
-}
-const tokenColor = (t: Tokens, name: string): string => ({ '--dc-ok': t.ok, '--dc-accent': t.accent, '--dc-bad': t.bad, '--dc-target': t.target } as Record<string, string>)[name] ?? t.accent;
+import type { FilterDecision, Visibility } from '../world/contract';
+import { PING_MS, PULSE_MS, SPAWN_MS, ease } from './anim';
+import { assetFor } from './assets';
+import { bodyMetrics, drawBody, groundLabel, measureLabel } from './art';
+import { ZOOM_STEP, applyView, centerOn, mapView, panBy, viewFor, zoomAt } from './camera';
+import { createEngine, makeContract, place, restTile, syncAnim, type Engine, type Placed } from './engine';
+import { filterViewOf, registerFlyTo } from './filterBridge';
+import { BODY_K, fitCamera, project, type Rect4 } from './iso';
+import { layoutStore } from './layoutStore';
+import { screenToTile } from './map';
+import { minimapGeom, minimapBounds, renderMinimap } from './minimap';
+import { renderOptions } from './options';
+import { drawBoundaries, drawEdgeLabels, drawEdges, drawLegend, type Box } from './overlays';
+import { assetPack } from './pack';
+import { buildScene, type Drawable, type Scene } from './scene';
+import { drawIndustrialMark, spritesLoaded } from './sprites';
+import { drawTerrain, terrainSpritesLoaded } from './terrain';
+import { readTokens, tokenColor, type Tokens } from './tokens';
+import { arrangeStore, layerStore, reducedMotion, type LayerState } from './viewStores';
+import { buildWorld, cfnTypeOf, clampInto, containerRectFor, type WorldGeo } from './world';
 
 /** Archetype ids reach the renderer as "aws/rds-instance"; the art and placement hints key on the bare id. */
 const bareId = (archetypeId: string) => archetypeId.split('/').pop() ?? archetypeId;
-const isRds = (archetypeId: string) => bareId(archetypeId) === 'rds-instance';
 
 function ellipse(ctx: CanvasRenderingContext2D, x: number, y: number, rx: number, ry: number) {
   ctx.beginPath();
   ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
 }
 
-function drawTileDiamond(ctx: CanvasRenderingContext2D, cam: Engine['cam'], tx: number, ty: number, w: number, fill: string, stroke: string) {
-  const z = tileHeight(tx, ty);
+function drawTileDiamond(ctx: CanvasRenderingContext2D, cam: Engine['cam'], world: WorldGeo, tx: number, ty: number, w: number, fill: string, stroke: string) {
+  const z = world.heightAt(tx, ty);
   const pts = [project(cam, tx - w / 2, ty - w / 2, z), project(cam, tx + w / 2, ty - w / 2, z), project(cam, tx + w / 2, ty + w / 2, z), project(cam, tx - w / 2, ty + w / 2, z)];
   ctx.beginPath();
   pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
@@ -73,147 +42,6 @@ function drawTileDiamond(ctx: CanvasRenderingContext2D, cam: Engine['cam'], tx: 
   ctx.strokeStyle = stroke;
   ctx.lineWidth = 2;
   ctx.stroke();
-}
-
-interface EdgeLabel {
-  type: string;
-  color: string;
-  p0: Pt;
-  c: Pt;
-  p1: Pt;
-}
-interface Box {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
-
-function drawEdges(ctx: CanvasRenderingContext2D, eng: Engine, scene: Scene, placed: Map<string, Placed>, hot: Set<string>, sel: Set<string>, now: number): EdgeLabel[] {
-  const s = eng.cam.scale;
-  const present = new Set<string>();
-  const labels: EdgeLabel[] = [];
-  const labelled = new Set<string>();
-  for (const e of scene.edges) {
-    const a = placed.get(e.from);
-    const b = placed.get(e.to);
-    if (!a || !b) continue;
-    const st = EDGE_STYLE[e.type] ?? { color: '#cbd5e1', dash: [3, 3], w: 1.2 };
-    present.add(e.type);
-    const lit = hot.has(e.from) || hot.has(e.to);
-    const x0 = a.anchor.x;
-    const y0 = a.anchor.y - 12 * s;
-    const x1 = b.anchor.x;
-    const y1 = b.anchor.y - 12 * s;
-    const mx = (x0 + x1) / 2;
-    const my = (y0 + y1) / 2 - Math.min(40, Math.hypot(x1 - x0, y1 - y0) * 0.12) * s;
-    ctx.save();
-    ctx.globalAlpha = lit ? 0.95 : e.type === 'member-of' ? 0.22 : 0.42;
-    ctx.strokeStyle = st.color;
-    ctx.lineWidth = (lit ? st.w + 1 : st.w) * Math.max(0.8, s);
-    ctx.setLineDash(st.dash.map((d) => d * s));
-    ctx.lineDashOffset = e.type === 'routes-to' || e.type === 'queries' ? -(now / 60) : 0;
-    ctx.beginPath();
-    ctx.moveTo(x0, y0);
-    ctx.quadraticCurveTo(mx, my, x1, y1);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    const ang = Math.atan2(y1 - my, x1 - mx);
-    ctx.beginPath();
-    ctx.moveTo(x1, y1);
-    ctx.lineTo(x1 - 8 * s * Math.cos(ang - 0.45), y1 - 8 * s * Math.sin(ang - 0.45));
-    ctx.lineTo(x1 - 8 * s * Math.cos(ang + 0.45), y1 - 8 * s * Math.sin(ang + 0.45));
-    ctx.closePath();
-    ctx.fillStyle = st.color;
-    ctx.fill();
-    // one label per relationship type, only for edges of a SELECTED entity; drawn later by drawEdgeLabels so it can avoid name plates
-    if ((sel.has(e.from) || sel.has(e.to)) && !labelled.has(e.type)) {
-      labelled.add(e.type);
-      labels.push({ type: e.type, color: st.color, p0: { x: x0, y: y0 }, c: { x: mx, y: my }, p1: { x: x1, y: y1 } });
-    }
-    ctx.restore();
-  }
-  // legend (bottom-left of the battlefield): which typed relationships are drawn
-  if (present.size) {
-    ctx.save();
-    const types = [...present];
-    const lh = 14;
-    const pad = 8;
-    const w = 150;
-    const h = types.length * lh + pad * 2 + 12;
-    const x = 10;
-    const y = eng.cam.h - h - 10;
-    ctx.fillStyle = 'rgba(8,14,20,.62)';
-    ctx.strokeStyle = 'rgba(255,255,255,.18)';
-    ctx.fillRect(x, y, w, h);
-    ctx.strokeRect(x, y, w, h);
-    ctx.font = 'bold 9px Verdana, sans-serif';
-    ctx.textBaseline = 'middle';
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#9fb3c8';
-    ctx.fillText('TYPED EDGES', x + pad, y + pad + 3);
-    types.forEach((t, i) => {
-      const st = EDGE_STYLE[t] ?? { color: '#cbd5e1', dash: [3, 3], w: 1.2 };
-      const yy = y + pad + 15 + i * lh;
-      ctx.strokeStyle = st.color;
-      ctx.lineWidth = 2;
-      ctx.setLineDash(st.dash);
-      ctx.beginPath();
-      ctx.moveTo(x + pad, yy);
-      ctx.lineTo(x + pad + 26, yy);
-      ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.fillStyle = '#e2e8f0';
-      ctx.fillText(t, x + pad + 34, yy);
-    });
-    ctx.restore();
-  }
-  return labels;
-}
-
-const overlap = (a: Box, b: Box) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
-
-/** Small plates on the selected entity's edges, slid along the curve to the spot that covers the least name plate, body or earlier label. */
-function drawEdgeLabels(ctx: CanvasRenderingContext2D, eng: Engine, labels: EdgeLabel[], plates: Box[], bodies: Box[]) {
-  const s = eng.cam.scale;
-  const taken: Box[] = [];
-  ctx.save();
-  ctx.font = `bold ${Math.max(9, 10 * s)}px Verdana, sans-serif`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  for (const l of labels) {
-    const w = ctx.measureText(l.type).width + 12;
-    const h = 15;
-    let best: Box | null = null;
-    let bestCost = Number.POSITIVE_INFINITY;
-    for (const t of [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8]) {
-      const u = 1 - t;
-      const x = u * u * l.p0.x + 2 * u * t * l.c.x + t * t * l.p1.x;
-      const y = u * u * l.p0.y + 2 * u * t * l.c.y + t * t * l.p1.y;
-      const b = { x: x - w / 2, y: y - h / 2, w, h };
-      let cost = Math.abs(t - 0.5) * 20;
-      for (const o of plates) cost += overlap(b, o) * 4;
-      for (const o of taken) cost += overlap(b, o) * 8;
-      for (const o of bodies) cost += overlap(b, o) * 0.4;
-      if (b.x < 0 || b.y < 0 || b.x + b.w > eng.cam.w || b.y + b.h > eng.cam.h) cost += 1e4;
-      if (cost < bestCost) {
-        bestCost = cost;
-        best = b;
-      }
-    }
-    if (!best) continue;
-    taken.push(best);
-    ctx.fillStyle = 'rgba(8,14,20,.9)';
-    ctx.strokeStyle = l.color;
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.roundRect(best.x, best.y, best.w, best.h, 4);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = l.color;
-    ctx.fillText(l.type, best.x + best.w / 2, best.y + best.h / 2 + 0.5);
-  }
-  ctx.restore();
 }
 
 function wrap(ctx: CanvasRenderingContext2D, text: string, max: number): string[] {
@@ -231,11 +59,109 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, max: number): string[
   return out;
 }
 
-function drawFrame(ctx: CanvasRenderingContext2D, eng: Engine, terrain: HTMLCanvasElement, terrainCam: Engine['cam'], dpr: number, scene: Scene, tok: Tokens, p: SurfaceRendererProps, mouse: { x: number; y: number } | null) {
+/** Cost of the frames drawn so far (JavaScript time spent recording the canvas commands). */
+export const renderStats = { frames: 0, ms: 0, max: 0 };
+
+const overlap = (a: Box, b: Box) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+
+/** Where a resource of this archetype may be placed, as ground rectangles (the legal ground glows while placing). */
+function placementZones(world: WorldGeo, archetypeId: string): { rects: Rect4[]; hint: string } {
+  const spec = assetFor(cfnTypeOf(bareId(archetypeId), undefined));
+  const cfn = spec.cfnType;
+  if (spec.scope === 'subnet') return { rects: world.subnets.filter((s) => s.tier === 'private' || !/DBInstance|Instance/.test(cfn)).map((s) => s.rect), hint: 'Valid: private subnet' };
+  if (spec.scope === 'vpc') return { rects: world.vpcs.map((v) => v.rect), hint: 'Valid: inside a VPC' };
+  if (spec.scope === 'global') return { rects: world.strip ? [world.strip.rect] : [], hint: 'Valid: global services strip' };
+  return { rects: world.islands.map((i) => i.shore), hint: 'Valid: regional services shore' };
+}
+
+const sweep = (t: number): number => {
+  const p = (t / 1700) % 2;
+  return 0.3 + 0.6 * (p < 1 ? p : 2 - p);
+};
+
+interface DrawExtras {
+  readonly layers: LayerState;
+  readonly fv: ReturnType<typeof filterViewOf>;
+  readonly motion: boolean;
+  /** Container the dragged body is confined to, while a drag is running. */
+  readonly arrangeRect: Rect4 | null;
+  readonly arranging: boolean;
+}
+
+type Glyph = 'warning' | 'failed' | 'agent' | 'pinned' | 'critical';
+
+function drawGlyph(ctx: CanvasRenderingContext2D, kind: Glyph, x: number, y: number, k: number, tok: Tokens, agent: string | undefined) {
+  ctx.save();
+  ctx.lineWidth = Math.max(1, 1.4 * k);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = `bold ${Math.round(9 * k)}px Verdana, sans-serif`;
+  const tri = (fill: string) => {
+    ctx.beginPath();
+    ctx.moveTo(x, y - 7 * k);
+    ctx.lineTo(x + 7 * k, y + 6 * k);
+    ctx.lineTo(x - 7 * k, y + 6 * k);
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+    ctx.strokeStyle = tok.bg;
+    ctx.stroke();
+    ctx.fillStyle = tok.bg;
+    ctx.fillText('!', x, y + 2 * k);
+  };
+  if (kind === 'warning') tri(tok.warn);
+  else if (kind === 'critical') tri(tok.bad);
+  else if (kind === 'failed') {
+    ellipse(ctx, x, y, 7 * k, 7 * k);
+    ctx.fillStyle = tok.bad;
+    ctx.fill();
+    ctx.strokeStyle = tok.text;
+    ctx.beginPath();
+    ctx.moveTo(x - 3 * k, y - 3 * k);
+    ctx.lineTo(x + 3 * k, y + 3 * k);
+    ctx.moveTo(x + 3 * k, y - 3 * k);
+    ctx.lineTo(x - 3 * k, y + 3 * k);
+    ctx.stroke();
+  } else if (kind === 'agent') {
+    ctx.beginPath();
+    ctx.roundRect(x - 7 * k, y - 6 * k, 14 * k, 12 * k, 3 * k);
+    ctx.fillStyle = tok.accent;
+    ctx.fill();
+    ctx.fillStyle = tok.bg;
+    ctx.fillText((agent ?? 'A').slice(0, 1).toUpperCase(), x, y + 0.5 * k);
+  } else {
+    // pin: a head and a needle
+    ellipse(ctx, x, y - 2 * k, 4 * k, 4 * k);
+    ctx.fillStyle = tok.select;
+    ctx.fill();
+    ctx.strokeStyle = tok.select;
+    ctx.beginPath();
+    ctx.moveTo(x, y + 2 * k);
+    ctx.lineTo(x, y + 8 * k);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function glyphsOf(d: Drawable, dec: FilterDecision | undefined): Glyph[] {
+  const out: Glyph[] = [];
+  if (d.failed) out.push('failed');
+  if (d.warning) out.push('warning');
+  if (d.health === 'critical' || d.health === 'unhealthy') out.push('critical');
+  if (d.agent) out.push('agent');
+  if (dec?.pinnedBy.includes('pinned')) out.push('pinned');
+  return out;
+}
+
+const FADE: Record<Visibility, number> = { match: 1, context: 0.55, ghost: 0.16 };
+
+function drawFrame(ctx: CanvasRenderingContext2D, eng: Engine, terrain: HTMLCanvasElement, terrainCam: Engine['cam'], dpr: number, scene: Scene, tok: Tokens, p: SurfaceRendererProps, mouse: { x: number; y: number } | null, ex: DrawExtras) {
   const now = eng.now();
+  const clock = ex.motion ? now : 0;
   const cam = eng.cam;
+  const world = eng.world;
   const s = cam.scale;
-  syncAnim(eng, scene, now);
+  syncAnim(eng, scene, now, ex.motion);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
   if (terrainCam === eng.cam || (terrainCam.scale === cam.scale && terrainCam.ox === cam.ox && terrainCam.oy === cam.oy)) ctx.drawImage(terrain, 0, 0);
@@ -252,14 +178,22 @@ function drawFrame(ctx: CanvasRenderingContext2D, eng: Engine, terrain: HTMLCanv
   const byId = new Map(placed.map((q) => [q.d.id, q] as const));
   const sel = new Set(p.selection);
   const hot = new Set<string>([...sel, ...(p.hover ? [p.hover] : [])]);
+  const decisions = new Map<string, FilterDecision>();
+  const decide = (id: string): FilterDecision => {
+    let d = decisions.get(id);
+    if (!d) decisions.set(id, (d = ex.fv.decide(id)));
+    return d;
+  };
+  const vis = (id: string): Visibility => decide(id).visibility;
+  const oc = { eng, scene, placed: byId, tok, layers: ex.layers, vis, hot, sel, now, motion: ex.motion };
 
   // placement zone hint: the legal ground glows while a resource is being placed (shore for S3, private subnets for RDS)
   if (p.placement) {
-    const pulse = 0.5 + 0.5 * Math.sin(now / 260);
-    const rects = isRds(p.placement.archetypeId) ? Object.entries(SUBNET_RECTS).filter(([id]) => id.endsWith('private')).map(([, r]) => r) : [SHORE_TILES];
+    const pulse = 0.5 + 0.5 * Math.sin(clock / 260);
     ctx.save();
-    for (const R of rects) {
-      const corners = [project(cam, R.x, R.y, tileHeight(R.x + 0.1, R.y + 0.1)), project(cam, R.x + R.w, R.y, tileHeight(R.x + 0.1, R.y + 0.1)), project(cam, R.x + R.w, R.y + R.h, tileHeight(R.x + 0.1, R.y + 0.1)), project(cam, R.x, R.y + R.h, tileHeight(R.x + 0.1, R.y + 0.1))];
+    for (const R of placementZones(world, p.placement.archetypeId).rects) {
+      const z = world.heightAt(R.x0 + 0.1, R.y0 + 0.1);
+      const corners = [project(cam, R.x0, R.y0, z), project(cam, R.x1, R.y0, z), project(cam, R.x1, R.y1, z), project(cam, R.x0, R.y1, z)];
       ctx.beginPath();
       corners.forEach((q, i) => (i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)));
       ctx.closePath();
@@ -275,11 +209,26 @@ function drawFrame(ctx: CanvasRenderingContext2D, eng: Engine, terrain: HTMLCanv
     ctx.restore();
   }
 
+  // arranging: the container the dragged body is confined to
+  if (ex.arrangeRect) {
+    const R = ex.arrangeRect;
+    const z = world.heightAt(R.x0 + 0.1, R.y0 + 0.1);
+    ctx.save();
+    ctx.beginPath();
+    [project(cam, R.x0, R.y0, z), project(cam, R.x1, R.y0, z), project(cam, R.x1, R.y1, z), project(cam, R.x0, R.y1, z)].forEach((q, i) => (i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)));
+    ctx.closePath();
+    ctx.setLineDash([8, 5]);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = tok.accent;
+    ctx.stroke();
+    ctx.restore();
+  }
+
   // command feedback on the ground: pings
   for (const pg of eng.anim.pings) {
     const t = (now - pg.start) / PING_MS;
     if (t > 1 || t < 0) continue;
-    const q = project(cam, pg.tile.x, pg.tile.y, tileHeight(pg.tile.x, pg.tile.y));
+    const q = project(cam, pg.tile.x, pg.tile.y, world.heightAt(pg.tile.x, pg.tile.y));
     const col = pg.kind === 'bad' ? tok.bad : pg.kind === 'target' ? tok.target : tok.ok;
     ctx.save();
     ctx.globalAlpha = 1 - t;
@@ -292,15 +241,16 @@ function drawFrame(ctx: CanvasRenderingContext2D, eng: Engine, terrain: HTMLCanv
     ctx.restore();
   }
 
-  const edgeLabels = drawEdges(ctx, eng, scene, byId, hot, sel, now);
+  const edgeLabels = drawEdges(ctx, oc);
+  drawLegend(ctx, oc);
 
   // rally line from the selection to the armed target under the cursor
   if (p.armed && mouse) {
-    const tile = screenToTile(cam, mouse.x, mouse.y);
-    const q = project(cam, tile.x, tile.y, tileHeight(tile.x, tile.y));
+    const tile = screenToTile(cam, world, mouse.x, mouse.y);
+    const q = project(cam, tile.x, tile.y, world.heightAt(tile.x, tile.y));
     ctx.save();
     ctx.strokeStyle = tok.target;
-    ctx.globalAlpha = 0.6 + 0.4 * Math.sin(now / 120);
+    ctx.globalAlpha = 0.6 + 0.4 * Math.sin(clock / 120);
     ctx.lineWidth = 2;
     ctx.setLineDash([6, 5]);
     for (const id of p.selection) {
@@ -325,25 +275,36 @@ function drawFrame(ctx: CanvasRenderingContext2D, eng: Engine, terrain: HTMLCanv
 
   const objective = safeFleet(p);
 
+  drawBoundaries(ctx, oc);
+
   const sb = s * BODY_K;
-  for (const q of placed) {
+  const onScreen = (q: Placed) => q.rect.x + q.rect.w > -80 && q.rect.x < cam.w + 80 && q.rect.y + q.rect.h > -80 && q.rect.y < cam.h + 80;
+  const visible = placed.filter(onScreen);
+  for (const q of visible) {
     const d = q.d;
+    const v = vis(d.id);
     const selected = sel.has(d.id);
     const hovered = p.hover === d.id;
-    const ring = RING[d.kind];
-    for (const pu of eng.anim.pulses) {
-      if (pu.id !== d.id) continue;
-      const t = (now - pu.start) / PULSE_MS;
-      if (t > 1 || t < 0) continue;
-      ctx.save();
-      ctx.globalAlpha = 1 - t;
-      ctx.strokeStyle = tokenColor(tok, pu.color);
-      ctx.lineWidth = 3;
-      ellipse(ctx, q.anchor.x, q.anchor.y, (ring.rx + 40 * t) * sb, (ring.ry + 20 * t) * sb);
-      ctx.stroke();
-      ctx.restore();
+    const { ring, box } = bodyMetrics(d.spec);
+    ctx.save();
+    ctx.globalAlpha = FADE[v];
+    let invoked = false;
+    if (v !== 'ghost') {
+      for (const pu of eng.anim.pulses) {
+        if (pu.id !== d.id) continue;
+        const t = (now - pu.start) / PULSE_MS;
+        if (t > 1 || t < 0) continue;
+        if (pu.invoked) invoked = true;
+        ctx.save();
+        ctx.globalAlpha = 1 - t;
+        ctx.strokeStyle = tokenColor(tok, pu.color);
+        ctx.lineWidth = 3;
+        ellipse(ctx, q.anchor.x, q.anchor.y, (ring.rx + 40 * t) * sb, (ring.ry + 20 * t) * sb);
+        ctx.stroke();
+        ctx.restore();
+      }
     }
-    if (selected || hovered) {
+    if ((selected || hovered) && v !== 'ghost') {
       ctx.save();
       ctx.lineWidth = selected ? 2.5 : 1.5;
       ctx.strokeStyle = selected ? tok.select : tok.accent;
@@ -353,10 +314,10 @@ function drawFrame(ctx: CanvasRenderingContext2D, eng: Engine, terrain: HTMLCanv
       ctx.stroke();
       if (selected) {
         ctx.shadowBlur = 0;
-        ctx.globalAlpha = 0.18;
+        ctx.globalAlpha *= 0.18;
         ctx.fillStyle = tok.select;
         ctx.fill();
-        ctx.globalAlpha = 1;
+        ctx.globalAlpha = FADE[v];
         for (const a of [0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2]) {
           ctx.beginPath();
           ctx.ellipse(q.anchor.x, q.anchor.y, (ring.rx + 5) * sb, (ring.ry + 2.5) * sb, 0, a - 0.22, a + 0.22);
@@ -365,29 +326,33 @@ function drawFrame(ctx: CanvasRenderingContext2D, eng: Engine, terrain: HTMLCanv
       }
       ctx.restore();
     }
-    drawBody(ctx, d.kind, q.anchor, sb, { t: now, health: d.health, alpha: 1, deploy: q.deploying ? Math.min(1, q.progress / 0.18) : 1, label: d.label });
-    if (q.deploying) {
-      ctx.save();
-      ctx.globalAlpha = 0.5 * (1 - q.progress);
-      ctx.fillStyle = tok.ok;
-      ellipse(ctx, q.anchor.x, q.anchor.y, 26 * sb, 12 * sb);
-      ctx.fill();
-      ctx.restore();
-    }
-    if (d.kind === 'ec2') {
+    const arriving = q.deploying && ex.motion;
+    const look = arriving ? 'provisioning' : d.look;
+    const reveal = look !== 'provisioning' ? 1 : arriving ? ease(q.progress) : ex.motion ? sweep(now) : 0.6;
+    drawBody(ctx, d.spec, q.anchor, sb, { t: clock, look, reveal, alpha: 1, labels: renderOptions.labels, busy: !!d.operationId, invoked, industrialVariant: d.industrialVariant, ...(d.plateText ? { plateText: d.plateText } : {}), selected: selected ? tok.select : null, hovered: hovered && !selected ? tok.accent : null });
+    ctx.restore();
+    if (v === 'ghost') continue;
+    ctx.save();
+    ctx.globalAlpha = FADE[v];
+    if (d.spec.assetId === 'ec2:instance') {
       const w = 34 * sb;
       const x = q.anchor.x - w / 2;
-      const y = q.anchor.y + BODY_BOX.ec2.t * sb - 6 * sb;
+      const y = q.anchor.y + box.t * sb - 6 * sb;
       ctx.fillStyle = 'rgba(0,0,0,.7)';
       ctx.fillRect(x - 1, y - 1, w + 2, 6 * sb + 2);
-      const frac = d.health === 'healthy' ? 1 : d.health === 'warming' ? 0.45 : d.health === 'unhealthy' ? 0.2 : 0.3;
-      ctx.fillStyle = d.health === 'healthy' ? tok.ok : d.health === 'unhealthy' ? tok.bad : tok.warn;
+      const bad = d.health === 'unhealthy' || d.health === 'critical';
+      const frac = d.health === 'healthy' ? 1 : d.health === 'warming' ? 0.45 : d.health === 'warning' ? 0.6 : bad ? 0.2 : 0.3;
+      ctx.fillStyle = d.health === 'healthy' ? tok.ok : bad ? tok.bad : tok.warn;
       ctx.fillRect(x, y, w * frac, 6 * sb);
     }
-    if (d.id === ID.asg && objective?.objectiveActive) {
-      // in-world objective banner over the barracks, derived from observed state (never scripted)
+    // status glyphs above the body: failed, warning, critical, agent, pinned
+    const glyphs = glyphsOf(d, decide(d.id));
+    const k = Math.max(0.85, s * 1.25);
+    glyphs.forEach((g, i) => drawGlyph(ctx, g, q.rect.x + q.rect.w - 8 * k - i * 16 * k, q.rect.y + 2 * k, k, tok, d.agent));
+    if (d.id === ID.asg && objective?.objectiveActive && renderOptions.labels) {
+      // in-world objective banner over the Auto Scaling group, derived from observed state (never scripted)
       const bx = q.anchor.x;
-      const by = q.anchor.y + BODY_BOX.asg.t * sb - 20 * sb;
+      const by = q.anchor.y + box.t * sb - 20 * sb;
       ctx.save();
       ctx.font = `bold ${Math.max(11, 13 * sb)}px "Trebuchet MS", Verdana, sans-serif`;
       const tw = ctx.measureText(objective.objective).width;
@@ -398,45 +363,70 @@ function drawFrame(ctx: CanvasRenderingContext2D, eng: Engine, terrain: HTMLCanv
       ctx.strokeRect(bx - tw / 2 - 8, by - 12, tw + 16, 22);
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillStyle = objective.converged ? tok.ok : '#fff';
+      ctx.fillStyle = objective.converged ? tok.ok : tok.text;
       ctx.fillText(objective.objective, bx, by);
       ctx.restore();
     }
+    ctx.restore();
   }
 
-  // name plates last, so no body hides a label. Plates are laid out first: a plate that would cover an earlier one slides down.
+  const keepLabel = (d: Drawable) => sel.has(d.id) || p.hover === d.id || d.health === 'critical' || !!d.operationId;
+  const industrial = assetPack.get() === 'industrial';
   const plates: Box[] = [];
-  const blocks = placed
+  if (industrial) {
+    // The nearest machines get the first slots, except for resources the operator is working with.
+    const ordered = visible.slice().reverse().sort((a, b) => Number(keepLabel(b.d)) - Number(keepLabel(a.d)));
+    for (const { d, anchor } of ordered) {
+      const visibility = vis(d.id);
+      if (!d.spec.assetId || visibility === 'ghost') continue;
+      const alpha = FADE[visibility] * (d.look === 'deleting' ? 0.55 : 1);
+      const mark = drawIndustrialMark(ctx, d.spec.assetId, anchor, sb, alpha, plates);
+      if (mark) plates.push(mark);
+    }
+  }
+
+  // Position instance names below their type plates, sliding them down when a nearby plate is in the way.
+  const overview = industrial && visible.length > 36 && s < 0.8;
+  const blocks = (renderOptions.labels ? visible.filter(({ d }) => vis(d.id) !== 'ghost' && (!overview || keepLabel(d))) : [])
     .map((q) => {
       const [main, sub] = splitLabel(q.d.label);
       const m = measureLabel(ctx, main, s);
       const sm = sub ? measureLabel(ctx, sub, s * 0.85) : { w: 0, h: 0 };
-      return { q, main, sub, w: Math.max(m.w, sm.w), h: m.h + (sub ? 13 * s : 0), x: q.anchor.x, y: q.anchor.y + (BODY_BOX[q.d.kind].b - 8) * sb };
+      return { q, main, sub, w: Math.max(m.w, sm.w), h: m.h + (sub ? 13 * s : 0), x: q.anchor.x, y: q.anchor.y + (bodyMetrics(q.d.spec).box.b - 8) * sb };
     })
-    .sort((a, b) => a.y - b.y);
-  const placedBlocks: Box[] = [];
+    // what a person must be able to read comes first and keeps its plate: the selection, anything critical, anything being changed
+    .map((b) => ({ ...b, must: keepLabel(b.q.d) }))
+    .sort((a, b) => Number(b.must) - Number(a.must) || a.y - b.y);
+  const placedBlocks = [...plates];
   for (const b of blocks) {
     let y = b.y;
+    let hit: Box | undefined;
     for (let tries = 0; tries < 6; tries++) {
       const box = { x: b.x - b.w / 2 - 2, y, w: b.w + 4, h: b.h };
-      const hit = placedBlocks.find((o) => overlap(box, o) > 0);
+      hit = placedBlocks.find((o) => overlap(box, o) > 0);
       if (!hit) break;
       y = hit.y + hit.h + 1;
     }
+    // shortcut: a plate that still collides after sliding is left out (the body keeps its accessible name and the inspector names it); zooming in makes room. Upgrade: hover plates.
+    if (hit && !b.must) continue;
     placedBlocks.push({ x: b.x - b.w / 2 - 2, y, w: b.w + 4, h: b.h });
-    const col = sel.has(b.q.d.id) ? tok.select : '#f1f5f9';
+    const col = sel.has(b.q.d.id) ? tok.select : tok.text;
+    ctx.save();
+    ctx.globalAlpha = FADE[vis(b.q.d.id)];
     plates.push(groundLabel(ctx, b.main, b.x, y, s, col));
-    if (b.sub) plates.push(groundLabel(ctx, b.sub, b.x, y + 13 * s, s * 0.85, '#aebdcc'));
+    if (b.sub) plates.push(groundLabel(ctx, b.sub, b.x, y + 13 * s, s * 0.85, tok.text));
+    ctx.restore();
   }
-  drawEdgeLabels(ctx, eng, edgeLabels, plates, placed.map((q) => q.rect));
+  drawEdgeLabels(ctx, eng, edgeLabels, plates, visible.map((q) => q.rect));
 
   // floating text over new deployments
-  for (const [id, sp] of eng.anim.spawn) {
+  // shortcut: a discovery lands a hundred bodies at once and their captions would pile on each other, so only a handful of new bodies get a caption.
+  for (const [id, sp] of renderOptions.labels && ex.motion && eng.anim.spawn.size <= 6 ? eng.anim.spawn : []) {
     const t = (now - sp.start) / (SPAWN_MS + 600);
     const q = byId.get(id);
     if (!q || t > 1 || t < 0) continue;
-    const y = q.anchor.y + (BODY_BOX[q.d.kind].t - 16 - 30 * t) * sb;
-    const text = q.d.kind === 'ec2' ? '+1 EC2 deployed' : `+ ${SERVICE_NAME[q.d.kind]}`;
+    const y = q.anchor.y + (bodyMetrics(q.d.spec).box.t - 16 - 30 * t) * sb;
+    const text = `+ ${q.d.spec.noun}`;
     ctx.save();
     ctx.globalAlpha = 1 - t;
     ctx.font = `bold ${Math.max(11, 13 * s)}px "Trebuchet MS", Verdana, sans-serif`;
@@ -451,16 +441,16 @@ function drawFrame(ctx: CanvasRenderingContext2D, eng: Engine, terrain: HTMLCanv
 
   // placement ghost
   if (p.placement?.point) {
-    const tile = screenToTile(cam, p.placement.point.x, p.placement.point.y);
+    const tile = screenToTile(cam, world, p.placement.point.x, p.placement.point.y);
     const ok = p.placement.preview?.valid !== false;
     const col = ok ? tok.ok : tok.bad;
-    drawTileDiamond(ctx, cam, Math.floor(tile.x) + 0.5, Math.floor(tile.y) + 0.5, 1.6, ok ? 'rgba(61,220,132,.30)' : 'rgba(255,77,77,.32)', col);
-    const q = project(cam, tile.x, tile.y, tileHeight(tile.x, tile.y));
+    drawTileDiamond(ctx, cam, world, Math.floor(tile.x) + 0.5, Math.floor(tile.y) + 0.5, 1.6, ok ? 'rgba(61,220,132,.30)' : 'rgba(255,77,77,.32)', col);
+    const q = project(cam, tile.x, tile.y, world.heightAt(tile.x, tile.y));
     ctx.save();
     ctx.globalAlpha = 0.6;
-    drawBody(ctx, kindOf(bareId(p.placement.archetypeId)), q, sb, { t: now, health: 'unknown', alpha: 1, deploy: 1, label: '' });
+    drawBody(ctx, assetFor(cfnTypeOf(bareId(p.placement.archetypeId), undefined)), q, sb, { t: 0, look: 'operational', reveal: 1, alpha: 1, labels: false, busy: false });
     ctx.restore();
-    const reason = p.placement.preview && !p.placement.preview.valid ? p.placement.preview.reason : isRds(p.placement.archetypeId) ? 'Valid: private subnet' : 'Valid: regional services shore';
+    const reason = p.placement.preview && !p.placement.preview.valid ? p.placement.preview.reason : placementZones(world, p.placement.archetypeId).hint;
     ctx.save();
     ctx.font = 'bold 11px Verdana, sans-serif';
     const lines = wrap(ctx, reason, 260);
@@ -480,7 +470,7 @@ function drawFrame(ctx: CanvasRenderingContext2D, eng: Engine, terrain: HTMLCanv
   }
 }
 
-/** "Gate (ALB)" -> ["Gate", "ALB"]: keeps name plates short so neighbouring bodies do not collide. */
+/** "Name (ALB)" -> ["Name", "ALB"]: keeps name plates short so neighbouring bodies do not collide. */
 function splitLabel(label: string): [string, string] {
   const m = /^(.*?)\s*\((.*)\)\s*$/.exec(label);
   return m ? [m[1]!, m[2]!] : [label, ''];
@@ -494,33 +484,102 @@ function safeFleet(p: SurfaceRendererProps) {
   }
 }
 
-/** The isometric AWS battlefield. Read-only over `view`; feedback is state-derived or pointer-derived, never authored. */
+interface Drag {
+  readonly id: string;
+  readonly startX: number;
+  readonly startY: number;
+  /** resting tile minus the tile under the pointer at press: the body keeps its grip. */
+  readonly grab: { x: number; y: number };
+  readonly rect: Rect4;
+  moved: boolean;
+}
+
+/** Visibility of a body in DOM markers (tests and assistive tech). */
+const markerVisibility = (fv: ReturnType<typeof filterViewOf>, id: string): Visibility => fv.decide(id).visibility;
+
+/** The isometric AWS world. Read-only over `view`; feedback is state-derived or pointer-derived, never authored. */
 export function AwsIsoView(p: SurfaceRendererProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const eng = useMemo(() => createEngine(), []);
+  const contract = useMemo(() => makeContract(eng), [eng]);
   const latest = useRef(p);
   latest.current = p;
   const mouse = useRef<{ x: number; y: number } | null>(null);
-  const terrain = useRef<{ canvas: HTMLCanvasElement; key: string; cam: Engine['cam'] } | null>(null);
+  const terrain = useRef<{ canvas: HTMLCanvasElement; key: string; cam: Engine['cam']; world: WorldGeo } | null>(null);
   const camMoved = useRef({ sig: '', at: 0 });
   const tokens = useRef<Tokens | null>(null);
+  const drag = useRef<Drag | null>(null);
+  const dragRect = useRef<Rect4 | null>(null);
+  const fly = useRef<{ from: { px: number; py: number }; to: { px: number; py: number }; start: number } | null>(null);
+  const seenIds = useRef<Set<string>>(new Set());
 
   const [, bump] = useState(0);
   useEffect(() => mapView.subscribe(() => bump((n) => n + 1)), []);
-  const base = fitCamera(p.size.w, p.size.h);
+  const scene = buildScene(p.view);
+  const world = buildWorld(p.view);
+  const layout = useSyncExternalStore(layoutStore.subscribe, () => layoutStore.get(scene.account));
+  const arranging = useSyncExternalStore(arrangeStore.subscribe, arrangeStore.get);
+  const layers = useSyncExternalStore(layerStore.subscribe, layerStore.get);
+  const pack = useSyncExternalStore(assetPack.subscribe, assetPack.get);
+  const base = fitCamera(p.size.w, p.size.h, world.bounds);
+  eng.world = world;
+  eng.layout = layout;
+  eng.selection = p.selection;
   eng.cam = applyView(base, mapView.get());
   mapView.publish(base, eng.cam);
   useEffect(() => () => mapView.unpublish(), []);
-  const scene = buildScene(p.view);
+  const fv = filterViewOf(p.view, p.selection);
 
   useEffect(() => {
-    p.bindContract(makeContract(eng));
+    p.bindContract(contract);
     return () => p.bindContract(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [eng]);
+  }, [contract]);
 
-  // pointer feedback: cursor position (rally line) and right-click / armed-click pings. Listeners never stop propagation.
+  // an arranged position of a body that no longer exists is dropped; a body that merely has not arrived yet keeps its position
+  useEffect(() => {
+    const now = new Set(scene.drawables.map((d) => d.id));
+    const gone = [...seenIds.current].filter((id) => !now.has(id));
+    for (const id of now) seenIds.current.add(id);
+    if (gone.length) {
+      for (const id of gone) seenIds.current.delete(id);
+      layoutStore.drop(scene.account, gone);
+    }
+  }, [scene]);
+
+  // Search moves the camera: ease to centre the body, never change the zoom.
+  useEffect(
+    () =>
+      registerFlyTo((x, y) => {
+        const cur = latest.current;
+        const sc = buildScene(cur.view);
+        const hit = sc.drawables.find((d) => Math.abs(d.tile.x - x) < 0.05 && Math.abs(d.tile.y - y) < 0.05);
+        const at = hit ? restTile(eng, hit) : { x, y };
+        const b = mapView.base();
+        if (!b) return;
+        const v = mapView.get();
+        const cam = applyView(b, centerOn(b, v, at.x, at.y, eng.world.heightAt(at.x, at.y)));
+        const to = viewFor(b, v.zoom, cam.ox, cam.oy);
+        if (reducedMotion()) mapView.set(to);
+        else fly.current = { from: { px: v.px, py: v.py }, to: { px: to.px, py: to.py }, start: performance.now() };
+      }),
+    [eng],
+  );
+
+  // L toggles Arrange mode (unless a text field has the keyboard)
+  useEffect(() => {
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.key.toLowerCase() !== 'l' || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+      const t = ev.target as HTMLElement | null;
+      if (t && (t.isContentEditable || /^(input|textarea|select)$/i.test(t.tagName))) return;
+      arrangeStore.toggle();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  // pointer feedback: cursor position (rally line), right-click / armed-click pings, middle-button pan, and Arrange-mode dragging.
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
@@ -542,17 +601,44 @@ export function AwsIsoView(p: SurfaceRendererProps) {
         panning = { x: ev.clientX, y: ev.clientY };
         return;
       }
-      const armed = latest.current.armed;
+      const cur = latest.current;
+      if (ev.button === 0 && arrangeStore.get() && !cur.armed && !cur.placement) {
+        // Arrange mode: a press on a body starts a layout drag. The press still reaches the surface, so a click selects as usual.
+        const id = contract.hitTest({ x: l.x, y: l.y }, cur.view);
+        const d = id ? buildScene(cur.view).byId.get(id) : undefined;
+        if (d) {
+          const rest = restTile(eng, d);
+          const t0 = screenToTile(eng.cam, eng.world, l.x, l.y);
+          drag.current = { id: d.id, startX: ev.clientX, startY: ev.clientY, grab: { x: rest.x - t0.x, y: rest.y - t0.y }, rect: containerRectFor(eng.world, d.tile, d.spec.scope), moved: false };
+          return;
+        }
+      }
+      const armed = cur.armed;
       if (ev.button === 2 || (ev.button === 0 && armed)) {
-        eng.anim.pings.push({ start: eng.now(), tile: screenToTile(eng.cam, l.x, l.y), kind: armed ? 'target' : 'move' });
+        eng.anim.pings.push({ start: eng.now(), tile: screenToTile(eng.cam, eng.world, l.x, l.y), kind: armed ? 'target' : 'move' });
       }
     };
     const onPanMove = (ev: PointerEvent) => {
+      const dr = drag.current;
+      if (dr) {
+        if (!dr.moved && Math.hypot(ev.clientX - dr.startX, ev.clientY - dr.startY) < 4) return;
+        dr.moved = true;
+        dragRect.current = dr.rect;
+        // The surface must not see this gesture as a box selection: it never gets the move events of a layout drag.
+        ev.stopPropagation();
+        const l = local(ev);
+        const t = screenToTile(eng.cam, eng.world, l.x, l.y);
+        layoutStore.move(buildScene(latest.current.view).account, dr.id, clampInto(dr.rect, { x: t.x + dr.grab.x, y: t.y + dr.grab.y }));
+        return;
+      }
       if (!panning) return;
       mapView.commit(panBy(mapView.get(), ev.clientX - panning.x, ev.clientY - panning.y));
       panning = { x: ev.clientX, y: ev.clientY };
     };
     const onUp = () => {
+      if (drag.current?.moved) layoutStore.commit();
+      drag.current = null;
+      dragRect.current = null;
       panning = null;
     };
     const onWheel = (ev: WheelEvent) => {
@@ -569,6 +655,7 @@ export function AwsIsoView(p: SurfaceRendererProps) {
     window.addEventListener('pointermove', onPanMove, true);
     window.addEventListener('pointerdown', onDown, true);
     window.addEventListener('pointerup', onUp, true);
+    window.addEventListener('pointercancel', onUp, true);
     root.addEventListener('wheel', onWheel, { passive: false });
     root.addEventListener('mousedown', noAutoscroll);
     return () => {
@@ -576,10 +663,11 @@ export function AwsIsoView(p: SurfaceRendererProps) {
       window.removeEventListener('pointermove', onPanMove, true);
       window.removeEventListener('pointerdown', onDown, true);
       window.removeEventListener('pointerup', onUp, true);
+      window.removeEventListener('pointercancel', onUp, true);
       root.removeEventListener('wheel', onWheel);
       root.removeEventListener('mousedown', noAutoscroll);
     };
-  }, [eng]);
+  }, [eng, contract]);
 
   // draw loop (the timer lives here, never at import)
   useEffect(() => {
@@ -590,6 +678,10 @@ export function AwsIsoView(p: SurfaceRendererProps) {
     if (!ctx) return;
     let raf = 0;
     let alive = true;
+    let visSig = '';
+    // dev and e2e only: frame cost read by the performance test
+    if (!import.meta.env.PROD) (window as unknown as { __awsRender?: typeof renderStats }).__awsRender = renderStats;
+    let last: unknown[] = [];
     const frame = () => {
       if (!alive) return;
       const cur = latest.current;
@@ -600,23 +692,66 @@ export function AwsIsoView(p: SurfaceRendererProps) {
         canvas.width = Math.floor(w * dpr);
         canvas.height = Math.floor(h * dpr);
       }
-      const key = `${w}x${h}@${dpr}:${cur.themeId}`;
+      const sc = buildScene(cur.view);
+      const wd = buildWorld(cur.view);
+      const f = fly.current;
+      if (f) {
+        const t = (performance.now() - f.start) / 320;
+        const e = ease(t);
+        mapView.set({ ...mapView.get(), px: f.from.px + (f.to.px - f.from.px) * e, py: f.from.py + (f.to.py - f.from.py) * e });
+        if (t >= 1) fly.current = null;
+      }
+      const terrainVersion = terrainSpritesLoaded();
+      const key = `${w}x${h}@${dpr}:${cur.themeId}:${renderOptions.labels ? 'L' : 'n'}:${assetPack.get()}:${terrainVersion}`;
       const sig = `${eng.cam.scale.toFixed(4)},${eng.cam.ox.toFixed(1)},${eng.cam.oy.toFixed(1)}`;
       const t = performance.now();
       if (camMoved.current.sig !== sig) camMoved.current = { sig, at: t };
-      const stale = terrain.current && terrain.current.key === key && tokens.current ? sig !== `${terrain.current.cam.scale.toFixed(4)},${terrain.current.cam.ox.toFixed(1)},${terrain.current.cam.oy.toFixed(1)}` : true;
+      const stale = terrain.current && terrain.current.key === key && terrain.current.world === wd && tokens.current ? sig !== `${terrain.current.cam.scale.toFixed(4)},${terrain.current.cam.ox.toFixed(1)},${terrain.current.cam.oy.toFixed(1)}` : true;
       // While the camera is moving, the last terrain is drawn shifted and scaled (cheap); it is repainted exactly once the camera rests.
       const moving = t - camMoved.current.at < 140;
-      if (!terrain.current || terrain.current.key !== key || !tokens.current || (stale && !moving)) {
+      if (!terrain.current || terrain.current.key !== key || terrain.current.world !== wd || !tokens.current || (stale && !moving)) {
         const tk = readTokens(root);
         tokens.current = tk;
         const tc = document.createElement('canvas');
         tc.width = canvas.width;
         tc.height = canvas.height;
-        drawTerrain(tc.getContext('2d')!, eng.cam, tk, dpr);
-        terrain.current = { canvas: tc, key, cam: eng.cam };
+        drawTerrain(tc.getContext('2d')!, eng.cam, wd, tk, dpr);
+        terrain.current = { canvas: tc, key, cam: eng.cam, world: wd };
       }
-      drawFrame(ctx, eng, terrain.current.canvas, terrain.current.cam, dpr, buildScene(cur.view), tokens.current, cur, mouse.current);
+      eng.world = wd;
+      const fvNow = filterViewOf(cur.view, cur.selection);
+      // the DOM markers carry each body's visibility: re-render them when the filter changes who is ghosted
+      let sg = `${fvNow.active}:${fvNow.ghosted}`;
+      for (const d of sc.drawables) sg += fvNow.decide(d.id).visibility[0];
+      if (sg !== visSig) {
+        visSig = sg;
+        bump((n) => n + 1);
+      }
+      // A still world is painted once: a frame is drawn only when something it shows changed, or something on screen moves by itself.
+      const motion = !reducedMotion();
+      const an = eng.anim;
+      const nowMs = eng.now();
+      const hotNow = cur.selection.length > 0 || cur.hover !== null;
+      const animating = !!fly.current || an.pings.length > 0 || an.pulses.length > 0 || [...an.spawn.values()].some((sp) => nowMs - sp.start < SPAWN_MS + 700) || (motion && (sc.animated || (hotNow && sc.hasFlow)));
+      const pointerMatters = !!cur.armed || !!cur.placement;
+      // Machinery advances at eight frames per second while idle. Camera motion and interactions still draw immediately.
+      const machineryFrame = motion && assetPack.get() === 'industrial' ? Math.floor(nowMs / 125) : 0;
+      const now = [cur.view, cur.selection.join(','), cur.hover, cur.armed, cur.placement, eng.layout, layerStore.get(), assetPack.get(), cur.themeId, w, h, renderOptions.labels, terrain.current, terrainVersion, machineryFrame, arrangeStore.get(), dragRect.current, spritesLoaded(), sg, sig, pointerMatters ? mouse.current?.x : 0, pointerMatters ? mouse.current?.y : 0];
+      if (animating || now.some((v, i) => v !== last[i])) {
+        last = now;
+        const t0 = performance.now();
+        drawFrame(ctx, eng, terrain.current.canvas, terrain.current.cam, dpr, sc, tokens.current, cur, mouse.current, {
+          layers: layerStore.get(),
+          fv: fvNow,
+          motion,
+          arrangeRect: dragRect.current,
+          arranging: arrangeStore.get(),
+        });
+        const ms = performance.now() - t0;
+        renderStats.frames++;
+        renderStats.ms += ms;
+        renderStats.max = Math.max(renderStats.max, ms);
+      }
       raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
@@ -633,7 +768,7 @@ export function AwsIsoView(p: SurfaceRendererProps) {
     const c = minimapCanvas();
     if (c) renderMinimap(c, p.view, { selection: p.selection, themeId: p.themeId });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [camKey, p.view, p.selection, p.themeId]);
+  }, [camKey, p.view, p.selection, p.themeId, layout, fv]);
   useEffect(() => {
     const c = minimapCanvas();
     if (!c) return;
@@ -641,7 +776,7 @@ export function AwsIsoView(p: SurfaceRendererProps) {
       const b = mapView.base();
       if (!b) return;
       const r = c.getBoundingClientRect();
-      const g = minimapGeom(c.width, c.height);
+      const g = minimapGeom(c.width, c.height, minimapBounds(latest.current.view));
       const t = g.tileAt(((ev.clientX - r.left) / r.width) * c.width, ((ev.clientY - r.top) / r.height) * c.height);
       mapView.commit(centerOn(b, mapView.get(), t.x, t.y));
     };
@@ -674,7 +809,7 @@ export function AwsIsoView(p: SurfaceRendererProps) {
       c.removeEventListener('keydown', key);
       for (const [k, v] of [['role', was.role], ['aria-label', was.label], ['tabindex', was.tab]] as const) v === null ? c.removeAttribute(k) : c.setAttribute(k, v);
     };
-  }, []);
+  }, [eng]);
 
   const objective = safeFleet(p);
   const sel = new Set(p.selection);
@@ -686,6 +821,7 @@ export function AwsIsoView(p: SurfaceRendererProps) {
     </button>
   );
   const at = () => ({ x: eng.cam.w / 2, y: eng.cam.h / 2 });
+  const arranged = layoutStore.count(scene.account);
 
   return (
     <div
@@ -699,8 +835,16 @@ export function AwsIsoView(p: SurfaceRendererProps) {
       data-placement-valid={p.placement?.preview ? String(p.placement.preview.valid) : ''}
       data-objective={objective?.objectiveActive ? objective.objective : ''}
       data-art-status="placeholder"
+      data-art-pack={pack}
+      data-filter-active={String(fv.active)}
+      data-ghosted={fv.ghosted}
+      data-arranging={String(arranging)}
+      data-arranged={arranged}
+      data-regions={world.islands.map((i) => i.name).join(',')}
+      data-world-bounds={`${world.bounds.x0},${world.bounds.y0},${world.bounds.x1},${world.bounds.y1}`}
+      data-layers={Object.entries(layers).filter(([, on]) => on).map(([l]) => l).join(',')}
       data-cam={`${eng.cam.scale.toFixed(4)},${eng.cam.ox.toFixed(2)},${eng.cam.oy.toFixed(2)}`}
-      style={{ position: 'absolute', inset: 0, overflow: 'hidden', userSelect: 'none' }}
+      style={{ position: 'absolute', inset: 0, overflow: 'hidden', userSelect: 'none', cursor: arranging ? 'move' : undefined }}
     >
       <canvas ref={canvasRef} data-testid="aws-canvas" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block' }} />
       <div
@@ -713,6 +857,22 @@ export function AwsIsoView(p: SurfaceRendererProps) {
         onContextMenu={(e) => e.stopPropagation()}
         style={{ position: 'absolute', top: 6, right: 6, display: 'flex', gap: 3, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end', maxWidth: '60%' }}
       >
+        <button
+          type="button"
+          className="dc-btn"
+          data-testid="aws-arrange-toggle"
+          aria-pressed={arranging}
+          title="Arrange layout (L): drag bodies to tidy the map. This changes the view only, never AWS."
+          onClick={() => arrangeStore.toggle()}
+          style={{ padding: '2px 6px', ...(arranging ? { outline: '2px solid var(--dc-accent)' } : {}) }}
+        >
+          Arrange layout
+        </button>
+        {arranging && (
+          <button type="button" className="dc-btn" data-testid="aws-layout-reset" disabled={!arranged} title={arranged ? 'Put every body back where the layout engine placed it' : 'Nothing has been moved'} onClick={() => layoutStore.reset(scene.account)} style={{ padding: '2px 6px' }}>
+            Reset layout
+          </button>
+        )}
         {ctl('Pan left', () => mapView.commit(panBy(mapView.get(), stepPx, 0)))}
         {ctl('Pan up', () => mapView.commit(panBy(mapView.get(), 0, stepPx)))}
         {ctl('Pan down', () => mapView.commit(panBy(mapView.get(), 0, -stepPx)))}
@@ -721,31 +881,47 @@ export function AwsIsoView(p: SurfaceRendererProps) {
         {ctl('Zoom in', () => mapView.commit(zoomAt(mapView.base() ?? eng.cam, mapView.get(), ZOOM_STEP, at().x, at().y)))}
         {ctl('Reset view', () => mapView.reset())}
       </div>
+      {arranging && (
+        <div
+          role="status"
+          data-testid="aws-arrange-banner"
+          style={{ position: 'absolute', left: 6, top: 6, maxWidth: '40%', padding: '3px 8px', background: 'var(--dc-panel)', border: '1px solid var(--dc-accent)', color: 'var(--dc-text)', fontSize: 12, pointerEvents: 'none' }}
+        >
+          Arranging layout: does not change AWS
+        </div>
+      )}
       {p.placement && (
         <div
           role="status"
           data-testid="aws-placement-status"
-          style={{ position: 'absolute', left: 6, bottom: 6, maxWidth: '55%', padding: '3px 8px', background: 'rgba(8,12,18,.88)', border: `1px solid ${p.placement.preview?.valid === false ? 'var(--dc-bad)' : 'var(--dc-ok)'}`, color: 'var(--dc-text)', fontSize: 12, pointerEvents: 'none' }}
+          style={{ position: 'absolute', right: 6, bottom: 6, maxWidth: '55%', padding: '3px 8px', background: 'rgba(8,12,18,.88)', border: `1px solid ${p.placement.preview?.valid === false ? 'var(--dc-bad)' : 'var(--dc-ok)'}`, color: 'var(--dc-text)', fontSize: 12, pointerEvents: 'none' }}
         >
-          {!p.placement.preview ? 'Move over the map to see where it can go.' : p.placement.preview.valid ? (isRds(p.placement.archetypeId) ? 'Valid: private subnet' : 'Valid: regional services shore') : p.placement.preview.reason}
+          {!p.placement.preview ? 'Move over the map to see where it can go.' : p.placement.preview.valid ? placementZones(world, p.placement.archetypeId).hint : p.placement.preview.reason}
         </div>
       )}
       {/* Layout markers for tests and assistive tech: where the in-world bodies stand. Never the proof of a count. */}
       {scene.drawables.map((d) => {
         const q = place(eng, d, Number.POSITIVE_INFINITY);
+        const vis = markerVisibility(fv, d.id);
         return (
           <div
             key={d.id}
             data-testid={`aws-body-${d.id}`}
             data-entity-id={d.id}
             data-kind={d.kind}
+            data-cfn-type={d.cfnType}
+            data-rep={d.spec.rep}
             data-archetype={d.archetype}
             data-selected={sel.has(d.id) ? 'true' : 'false'}
             data-health={d.health}
+            data-lifecycle={d.lifecycle}
+            data-visibility={vis}
             data-anchor-x={Math.round(q.anchor.x)}
             data-anchor-y={Math.round(q.anchor.y)}
-            role="img"
-            aria-label={`${SERVICE_NAME[d.kind]}: ${d.label}`}
+            data-tile-x={q.tile.x.toFixed(2)}
+            data-tile-y={q.tile.y.toFixed(2)}
+            role={vis === 'ghost' ? 'presentation' : 'img'}
+            {...(vis === 'ghost' ? { 'aria-hidden': true } : { 'aria-label': `${d.spec.noun}: ${d.label}` })}
             style={{ position: 'absolute', left: q.rect.x, top: q.rect.y, width: q.rect.w, height: q.rect.h, pointerEvents: 'none' }}
           />
         );
@@ -753,3 +929,4 @@ export function AwsIsoView(p: SurfaceRendererProps) {
     </div>
   );
 }
+

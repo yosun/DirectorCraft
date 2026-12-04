@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { PLAIN_DOMAINS } from './host-domains';
 import { shotPath } from './screenshot-path';
 
 /**
@@ -10,7 +11,7 @@ const SIZES = [
   { w: 1024, h: 768 },
   { w: 390, h: 844 },
 ] as const;
-const DOMAINS = ['film', 'crew', 'aws'] as const;
+const DOMAINS = PLAIN_DOMAINS.map((d) => d.id);
 
 async function overlaps(page: Page) {
   return page.evaluate(() => {

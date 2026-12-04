@@ -1,0 +1,173 @@
+{
+  "_note": "Canonical AWSCraft asset registry (curated). Independent of the RTS engine: nothing in src/assets imports render/, surface or core. `historical` points into the 2014 AWS Simple Icons v2.4 index (historical-2014.generated.json, by image file); `modern` points into the 2026 package index (modern-2026.generated.json, by entry id). `representation` says how the world draws it: sprite = a standing object, boundary = a spatial grouping drawn on the ground (with an emblem sprite), plate = a flat labelled plate in the 2014 design language, none = not drawn as an object.",
+  "families": {
+    "compute": { "label": "Compute", "color": "#f58536", "dark": "#a2501f" },
+    "networking": { "label": "Networking & Content Delivery", "color": "#f58536", "dark": "#a2501f" },
+    "database": { "label": "Database", "color": "#2e73b8", "dark": "#1b4a77" },
+    "storage": { "label": "Storage & Content Delivery", "color": "#e05243", "dark": "#8c2f26" },
+    "security": { "label": "Administration & Security", "color": "#759c3e", "dark": "#4b612c" },
+    "group": { "label": "Groups", "color": "#9aa5b1", "dark": "#5b6672" }
+  },
+  "assets": [
+    {
+      "id": "ec2:security-group", "kind": "resource", "service": "Amazon VPC", "name": "Security group", "family": "networking",
+      "terms": { "singular": "security group", "plural": "security groups" },
+      "representation": "sprite",
+      "historical": { "image": null, "role": "none" },
+      "modern": {},
+      "ground": { "tiles": 1 }, "sprite": { "heightPx": 50 }
+    },
+    {
+      "id": "ec2:instance", "kind": "resource", "service": "Amazon EC2", "name": "Instance", "family": "compute",
+      "terms": { "singular": "EC2 instance", "plural": "EC2 instances" },
+      "representation": "sprite",
+      "historical": { "image": "image13.png", "caption": "Amazon EC2", "role": "product", "note": "v2.4 has no distinct instance silhouette: its 'instance' icon is a plain rounded square. The Amazon EC2 product icon is the recognisable EC2 form, so it stands for the instance." },
+      "modern": { "resource": "resource/Compute/Amazon-EC2_Instance", "service": "service/Compute/Amazon-EC2" },
+      "ground": { "tiles": 1 }, "sprite": { "heightPx": 62 }
+    },
+    {
+      "id": "autoscaling:group", "kind": "group", "service": "Amazon EC2 Auto Scaling", "name": "Auto Scaling group", "family": "compute",
+      "terms": { "singular": "Auto Scaling group", "plural": "Auto Scaling groups" },
+      "representation": "boundary",
+      "historical": { "image": "image28.png", "caption": "Auto Scaling", "role": "product", "boundary": { "slide": 22, "caption": "Auto Scaling group", "stroke": "#F7981F", "dash": "lgDashDot" } },
+      "modern": { "group": "group/Group/Auto-Scaling-group", "service": "service/Compute/Amazon-EC2-Auto-Scaling", "resource": "resource/Compute/Amazon-EC2_Auto-Scaling" },
+      "ground": { "tiles": 1 }, "sprite": { "heightPx": 46 }
+    },
+    {
+      "id": "ec2:launch-template", "kind": "resource", "service": "Amazon EC2", "name": "Launch template", "family": "compute",
+      "terms": { "singular": "launch template", "plural": "launch templates" },
+      "representation": "plate",
+      "historical": { "image": null, "role": "none", "note": "No launch-template icon exists in v2.4. It is a configuration object, drawn as a flat plate in the v2.4 route-table plate style carrying its instance type." },
+      "modern": { "resource": null },
+      "ground": { "tiles": 1 }, "sprite": { "heightPx": 24 }
+    },
+    {
+      "id": "elb:application-load-balancer", "kind": "resource", "service": "Elastic Load Balancing", "name": "Application Load Balancer", "family": "networking",
+      "terms": { "singular": "Application Load Balancer", "plural": "Application Load Balancers" },
+      "representation": "sprite",
+      "historical": { "image": "image27.png", "caption": "Elastic LoadBalancing", "role": "product", "note": "ALB did not exist in 2014; the v2.4 Elastic Load Balancing icon is the family form." },
+      "modern": { "resource": "resource/Networking-Content-Delivery/Elastic-Load-Balancing_Application-Load-Balancer", "service": "service/Networking-Content-Delivery/Elastic-Load-Balancing" },
+      "ground": { "tiles": 1 }, "sprite": { "heightPx": 62 }
+    },
+    {
+      "id": "elb:listener", "kind": "resource", "service": "Elastic Load Balancing", "name": "Listener", "family": "networking",
+      "terms": { "singular": "listener", "plural": "listeners" },
+      "representation": "plate",
+      "historical": { "image": null, "role": "none", "note": "A listener is a protocol:port rule of a load balancer. Drawn as a port plate attached to its load balancer." },
+      "modern": { "resource": null },
+      "ground": { "tiles": 1 }, "sprite": { "heightPx": 20 }
+    },
+    {
+      "id": "elb:target-group", "kind": "group", "service": "Elastic Load Balancing", "name": "Target group", "family": "networking",
+      "terms": { "singular": "target group", "plural": "target groups" },
+      "representation": "boundary",
+      "historical": { "image": "image27.png", "caption": "Elastic LoadBalancing", "role": "product", "note": "No target-group icon in v2.4; it is a set of registered targets, so it is drawn as a boundary around them with the ELB emblem." },
+      "modern": { "resource": null },
+      "ground": { "tiles": 1 }, "sprite": { "heightPx": 30 }
+    },
+    {
+      "id": "route53:alias-record", "kind": "resource", "service": "Amazon Route 53", "name": "Alias record", "family": "networking",
+      "terms": { "singular": "alias record", "plural": "alias records" },
+      "representation": "sprite",
+      "historical": { "image": "image25.png", "caption": "Amazon Route 53", "role": "product", "note": "A record has no icon of its own in v2.4; the Route 53 product signpost stands for it." },
+      "modern": { "resource": null, "service": "service/Networking-Content-Delivery/Amazon-Route-53" },
+      "ground": { "tiles": 1 }, "sprite": { "heightPx": 78 }
+    },
+    {
+      "id": "route53:hosted-zone", "kind": "resource", "service": "Amazon Route 53", "name": "Hosted zone", "family": "networking",
+      "terms": { "singular": "hosted zone", "plural": "hosted zones" },
+      "representation": "sprite",
+      "historical": { "image": "image24.png", "caption": "hosted zone", "role": "resource" },
+      "modern": { "resource": "resource/Networking-Content-Delivery/Amazon-Route-53-Hosted-Zone" },
+      "ground": { "tiles": 1 }, "sprite": { "heightPx": 62 }
+    },
+    {
+      "id": "rds:db-instance", "kind": "resource", "service": "Amazon RDS", "name": "DB instance", "family": "database",
+      "terms": { "singular": "DB instance", "plural": "DB instances" },
+      "representation": "sprite",
+      "historical": { "image": "image57.png", "caption": "RDS DB instance", "role": "resource" },
+      "modern": { "resource": "resource/Databases/Amazon-Aurora_Amazon-RDS-Instance", "service": "service/Databases/Amazon-RDS" },
+      "ground": { "tiles": 1 }, "sprite": { "heightPx": 70 }
+    },
+    {
+      "id": "rds:read-replica", "kind": "variant", "variantOf": "rds:db-instance", "service": "Amazon RDS", "name": "Read replica", "family": "database",
+      "terms": { "singular": "read replica", "plural": "read replicas" },
+      "representation": "sprite",
+      "historical": { "image": "image55.png", "caption": "RDS DB instance read replica", "role": "resource" },
+      "modern": { "resource": null },
+      "ground": { "tiles": 1 }, "sprite": { "heightPx": 70 }
+    },
+    {
+      "id": "rds:standby", "kind": "variant", "variantOf": "rds:db-instance", "service": "Amazon RDS", "name": "Multi-AZ standby", "family": "database",
+      "terms": { "singular": "standby DB instance", "plural": "standby DB instances" },
+      "representation": "sprite",
+      "historical": { "image": "image56.png", "caption": "RDS DB instance standby (Multi-AZ)", "role": "resource" },
+      "modern": { "resource": "resource/Databases/Amazon-RDS_Multi-AZ" },
+      "ground": { "tiles": 1 }, "sprite": { "heightPx": 70 }
+    },
+    {
+      "id": "rds:service", "kind": "service", "service": "Amazon RDS", "name": "Amazon RDS", "family": "database",
+      "terms": { "singular": "Amazon RDS", "plural": "Amazon RDS" },
+      "representation": "none",
+      "historical": { "image": "image58.png", "caption": "Amazon RDS", "role": "product" },
+      "modern": { "service": "service/Databases/Amazon-RDS" },
+      "ground": { "tiles": 1 }, "sprite": { "heightPx": 70 }
+    },
+    {
+      "id": "s3:bucket", "kind": "resource", "service": "Amazon S3", "name": "Bucket", "family": "storage",
+      "terms": { "singular": "S3 bucket", "plural": "S3 buckets" },
+      "representation": "sprite",
+      "historical": { "image": "image33.png", "caption": "bucket", "role": "resource" },
+      "modern": { "resource": "resource/Storage/Amazon-Simple-Storage-Service_Bucket", "service": "service/Storage/Amazon-Simple-Storage-Service" },
+      "ground": { "tiles": 1 }, "sprite": { "heightPx": 58 }
+    },
+    {
+      "id": "s3:service", "kind": "service", "service": "Amazon S3", "name": "Amazon S3", "family": "storage",
+      "terms": { "singular": "Amazon S3", "plural": "Amazon S3" },
+      "representation": "none",
+      "historical": { "image": "image32.png", "caption": "Amazon S3", "role": "product" },
+      "modern": { "service": "service/Storage/Amazon-Simple-Storage-Service" },
+      "ground": { "tiles": 1 }, "sprite": { "heightPx": 62 }
+    },
+    {
+      "id": "lambda:function", "kind": "resource", "service": "AWS Lambda", "name": "Function", "family": "compute",
+      "terms": { "singular": "Lambda function", "plural": "Lambda functions" },
+      "representation": "sprite",
+      "historical": { "image": "image15.png", "caption": "Amazon Lambda", "role": "product", "note": "Source art is 100 px; it is smoothed, not redrawn, when scaled up." },
+      "modern": { "resource": "resource/Compute/AWS-Lambda_Lambda-Function", "service": "service/Compute/AWS-Lambda" },
+      "ground": { "tiles": 1 }, "sprite": { "heightPx": 62 }
+    },
+    {
+      "id": "sqs:queue", "kind": "resource", "service": "Amazon SQS", "name": "Queue", "family": "compute",
+      "terms": { "singular": "SQS queue", "plural": "SQS queues" },
+      "representation": "sprite",
+      "historical": { "image": "image118.png", "caption": "queue", "role": "resource" },
+      "modern": { "resource": "resource/Application-Integration/Amazon-Simple-Queue-Service_Queue", "service": "service/Application-Integration/Amazon-Simple-Queue-Service" },
+      "ground": { "tiles": 1 }, "sprite": { "heightPx": 58 }
+    },
+    {
+      "id": "dynamodb:table", "kind": "resource", "service": "Amazon DynamoDB", "name": "Table", "family": "database",
+      "terms": { "singular": "DynamoDB table", "plural": "DynamoDB tables" },
+      "representation": "sprite",
+      "historical": { "image": "image54.png", "caption": "table", "role": "resource" },
+      "modern": { "resource": "resource/Databases/Amazon-DynamoDB_Table", "service": "service/Databases/Amazon-DynamoDB" },
+      "ground": { "tiles": 1 }, "sprite": { "heightPx": 58 }
+    },
+    {
+      "id": "cloudfront:distribution", "kind": "resource", "service": "Amazon CloudFront", "name": "Distribution", "family": "networking",
+      "terms": { "singular": "CloudFront distribution", "plural": "CloudFront distributions" },
+      "representation": "sprite",
+      "historical": { "image": "image44.png", "caption": "download distribution", "role": "resource" },
+      "modern": { "resource": "resource/Networking-Content-Delivery/Amazon-CloudFront_Download-Distribution", "service": "service/Networking-Content-Delivery/Amazon-CloudFront" },
+      "ground": { "tiles": 1 }, "sprite": { "heightPx": 62 }
+    },
+    {
+      "id": "iam:role", "kind": "resource", "service": "AWS IAM", "name": "Role", "family": "security",
+      "terms": { "singular": "IAM role", "plural": "IAM roles" },
+      "representation": "sprite",
+      "historical": { "image": "image85.png", "caption": "IAM", "role": "product", "note": "v2.4 has a role icon only as an EMF drawing; the IAM product icon (PNG) stands for the role." },
+      "modern": { "service": "service/Security-Identity/AWS-Identity-and-Access-Management" },
+      "ground": { "tiles": 1 }, "sprite": { "heightPx": 58 }
+    }
+  ]
+}

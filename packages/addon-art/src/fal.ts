@@ -220,6 +220,8 @@ export interface RunOptions {
   /** Hard deadline for one request, queue wait included. Default 5 minutes. */
   deadlineMs?: number | undefined;
   onStatus?: ((s: { status: string; queuePosition?: number | undefined }) => void) | undefined;
+  /** Hosted generation only: the request id of the earlier picture this call redraws because the automatic check rejected it. The server decides whether the redraw is free. */
+  redrawOf?: string | undefined;
 }
 
 /** What the pipeline needs from fal. The real client implements it; tests fake it. */
@@ -249,6 +251,8 @@ export interface FalClientDeps {
 }
 
 export interface FalClient extends FalGateway {
+  /** Like `run`, for any endpoint: the answer is checked against `schema` and a mismatch is a plain-words `bad_response`. */
+  runJson<T>(endpoint: string, input: Record<string, unknown>, schema: z.ZodType<T>, opts?: RunOptions): Promise<{ output: T; requestId: string }>;
   submit(endpoint: string, input: Record<string, unknown>, signal?: AbortSignal): Promise<QueueHandle>;
   cancel(handle: QueueHandle): Promise<'cancelled' | 'already-completed' | 'not-found'>;
   limiter: Limiter;
@@ -405,14 +409,15 @@ export function createFalClient(deps: FalClientDeps): FalClient {
     }
   }
 
-  async function run(endpoint: string, input: Record<string, unknown>, opts: RunOptions = {}): Promise<{ output: FalImagesOutput; requestId: string }> {
+  async function runJson<T>(endpoint: string, input: Record<string, unknown>, schema: z.ZodType<T>, opts: RunOptions = {}): Promise<{ output: T; requestId: string }> {
     return limiter.run(async () => {
       const handle = await submit(endpoint, input, opts.signal);
       await waitFor(handle, opts);
-      const output = await callJson('GET', handle.response_url, FalImagesOutputSchema, { signal: opts.signal });
+      const output = await callJson('GET', handle.response_url, schema, { signal: opts.signal });
       return { output, requestId: handle.request_id };
     }, opts.signal);
   }
+  const run = (endpoint: string, input: Record<string, unknown>, opts: RunOptions = {}): Promise<{ output: FalImagesOutput; requestId: string }> => runJson(endpoint, input, FalImagesOutputSchema, opts);
 
   async function uploadReference(bytes: Uint8Array, contentType = 'image/png'): Promise<string> {
     const id = `${contentType}:${sha256Hex(bytes)}`;
@@ -445,6 +450,7 @@ export function createFalClient(deps: FalClientDeps): FalClient {
     submit,
     cancel,
     run,
+    runJson,
     uploadReference,
     downloadImage,
     limiter,

@@ -35,6 +35,34 @@ describe('check-imports', () => {
     expect(errs).toMatch(/core must not use Date\.now/);
     expect(errs).toMatch(/surface: exports exposes deep path/);
   });
+  it('checks a new packages/domain-* with no edit to the script, and fails closed on a package with no rule', () => {
+    const root = fixture();
+    const mkPkg = (name, deps) => {
+      mkdirSync(join(root, 'packages', name, 'src'), { recursive: true });
+      writeFileSync(join(root, 'packages', name, 'package.json'), JSON.stringify({ name: `@directorcraft/${name}`, exports: { '.': './src/index.ts' }, dependencies: deps }));
+      writeFileSync(join(root, 'packages', name, 'src/index.ts'), `import a from '@directorcraft/domain-film';\nexport const x = a;\n`);
+    };
+    mkPkg('domain-newapp', { '@directorcraft/core': 'workspace:*', '@directorcraft/domain-aws': 'workspace:*' });
+    mkPkg('mystery', {});
+    const errs = check(root).join('\n');
+    expect(errs).toMatch(/domain-newapp may not import @directorcraft\/domain-film/);
+    expect(errs).toMatch(/domain-newapp: package.json depends on @directorcraft\/domain-aws, not allowed/);
+    expect(errs).toMatch(/mystery: no import rule/);
+  });
+  it('allows the one sanctioned sub-entry (surface/registrations) and still flags every other deep path', () => {
+    const root = fixture();
+    writeFileSync(join(root, 'packages/domain-film/src/ok.ts'), `import { surfacePanel } from '@directorcraft/surface/registrations';\nexport const x = surfacePanel;\n`);
+    expect(check(root).filter((e) => e.includes('ok.ts'))).toEqual([]);
+    writeFileSync(join(root, 'packages/domain-film/src/bad2.ts'), `import a from '@directorcraft/surface/camera';\nimport b from '@directorcraft/core/registrations';\nimport c from '@directorcraft/surface/registrations/x';\n`);
+    const errs = check(root).filter((e) => e.includes('bad2.ts')).join('\n');
+    expect(errs).toMatch(/deep import "@directorcraft\/surface\/camera"/);
+    expect(errs).toMatch(/deep import "@directorcraft\/core\/registrations"/);
+    expect(errs).toMatch(/deep import "@directorcraft\/surface\/registrations\/x"/);
+    const pj = JSON.parse(readFileSync(join(root, 'packages/surface/package.json'), 'utf8'));
+    pj.exports['./camera'] = './src/camera.ts';
+    writeFileSync(join(root, 'packages/surface/package.json'), JSON.stringify(pj));
+    expect(check(root).join('\n')).toMatch(/surface: exports exposes deep path "\.\/camera"/);
+  });
   it('keeps domain-rts to core and surface, and addon-art to core only', () => {
     const root = fixture();
     writeFileSync(join(root, 'packages/domain-rts/src/bad.ts'), `import a from '@directorcraft/domain-aws';\nimport b from '@directorcraft/addon-art';\nimport c from '@directorcraft/surface/src/x';\n`);

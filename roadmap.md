@@ -1,15 +1,15 @@
 # DirectorCraft Roadmap
 
-Execution order for `DIRECTORCRAFT_SPEC.md`. Phases organize work; they do not reduce scope. Workstream letters match `tasks.md`.
+Execution order for `/Users/mbp16_2022_m1max/MyTests/DirectorCraft/DIRECTORCRAFT_SPEC.md`. Phases organize work; they do not reduce scope. Workstream letters match `tasks.md`.
 
 Rule for all phases: first get a browser interaction working. Build only modules the demo exercises. Reuse working components and accessible first-party components through adapters.
 
-Superseded 2026-11-29 (owner request: production-ready complete): the "build only modules the demo exercises" rule no longer applies. Build the control a user needs for each task; do not build adapters the product does not use. See `docs/rulings/production-bar.md`. Phase R8 below holds the work.
+Superseded 2026-11-29 (owner request: production-ready complete): the "build only modules the demo exercises" rule no longer applies. Build the control a user needs for each task; do not build adapters the product does not use. See `.kiro/steering/production-bar.md`. Phase R8 below holds the work.
 
 ## R1 Foundation (serial, one coordinator)
 
-Owner: **WS-C Core/foundation** (letters per `docs/rulings/rulings.md`; WS-B docs).
-- Scaffold pnpm workspace per `docs/rulings/structure.md` (TypeScript, React/Vite, Zod, Vitest, Playwright).
+Owner: **WS-C Core/foundation** (letters per `.kiro/steering/rulings.md`; WS-B docs).
+- Scaffold pnpm workspace per `.kiro/steering/structure.md` (TypeScript, React/Vite, Zod, Vitest, Playwright).
 - `@directorcraft/core` contracts: command and event types in `packages/core/src/schema` (single owner), registration SDK interfaces (archetypes, instances, capabilities, target types, relationships, resources, adapters, observations, widgets, renderers), single dispatcher, idempotency ledger, event journal and replay, job table, observation applier (by source + eventId), outcome states, authz hook, undo, source labels, view-state store.
 - Headless core tests (Vitest, property tests) green before R2 starts.
 - Exit: other workstreams can import types and the dispatcher; no further type forks allowed.
@@ -33,7 +33,7 @@ Owner: **WS-H** with an independent reviewer who did not write the code under re
 
 ## R8 Production bar (owner request 2026-11-29)
 
-Bar, user-task lists, rulings R-m to R-u and stream ownership: `docs/rulings/production-bar.md`. Tasks are `T-400` and up in `tasks.md`.
+Bar, user-task lists, rulings R-m to R-u and stream ownership: `.kiro/steering/production-bar.md`. Tasks are `T-400` and up in `tasks.md`.
 - Wave 0 (parallel, now): C1 core store durability and journal version; S7 docs; S6a host persistence and code split.
 - Wave 1: S1b surface state (help, undo/redo, reset, reasons, empty states), S1c forms. Domain streams S3 film, S4 crew, S5 aws start phase 1 (model and capabilities) after rulings are committed.
 - Wave 2: domain phase 2 (UI wiring), S2 keyboard, a11y and responsive, S6b selection persistence.
@@ -56,20 +56,20 @@ Bar, user-task lists, rulings R-m to R-u and stream ownership: `docs/rulings/pro
 
 ## RTS vertical: unbuilt items (R7, 2026-11-30)
 
-The RTS vertical (RealmCraft and OutpostCraft, `docs/rts/plan.md`) is built and tested for one skirmish against the computer. Not built, kept here so nobody mistakes them for done:
+The RTS vertical (RealmCraft and OutpostCraft, `.crew/rts/plan.md`) is built and tested for one skirmish against the computer. Not built, kept here so nobody mistakes them for done:
 
 - Campaign (scripted missions, briefings, carry-over between missions).
 - Multiplayer (a second human, lockstep or relay, a lobby).
 - Map editor (the maps are generated from a seed; there is no way to draw one).
 - A third faction per ruleset (each ruleset ships two).
-- Transports as a played feature: units that load and unload exist in the data and engine, no spec drives them.
-- Spell auto-cast toggles (every spell is cast by hand).
-- Building upgrade chains (a Town Hall that becomes a bigger hall; upgrades today are research at a tech building).
+- Transports as a played feature: done in `sim/transport.ts` with Load and Unload on the Special card page, a cargo list with per-unit unload, and tests (`sim/finish-core.test.ts`, `capabilities-fc.test.ts`). No e2e plays a full boarding: it needs a dockyard, oil and a long build (fc-a done report).
+- Spell auto-cast toggles: done (`SpellDef.autoCast`, an Auto-cast switch per spell on the Special page and in the selection panel).
+- Building upgrade chains: done for Highmark, Thornveil and Halcyon (two steps on the town hall, `BuildingDef.upgradesTo`, Special card page, e2e `task-rts-fc-a.spec.ts`). Hollow Brood has none (the larva hook names its spawner by id).
 - A second game per journal (one journal holds one game; New skirmish is Reset, R-m).
 - Sound (no audio anywhere; alerts are text and a camera jump).
 - Hierarchical pathfinding (one flat A* grid; a 128 tile map with many units is the stress case).
 - Fog sight-blocking by terrain beyond what the rules data marks (`blocksSight`), and high-ground vision rules.
-- Naval AI (the computer does not build or use ships).
+- Naval AI: done in `ai/naval.ts` (shipyard, oil, warships, coast defence, attacks on ships and shore buildings, one transport ferry) for RealmCraft when the sea reaches the enemy; the generated maps rarely have such a sea (1 of 40 seeds at size 64 in a probe), so a map with a shared sea is still a map-generator item.
 - Live fal.ai verification: the Art Studio is tested offline and with the deployed policy blocking the call; a real generation with a real key is UNVERIFIED.
 - Real GPU frame rate: every frame number is from headless Chromium on software or CPU raster. UNVERIFIED on hardware.
 - Firefox and Safari: all RTS specs run in Chromium only. No touch input was tried.

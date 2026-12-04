@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 /**
  * AWSCraft user tasks (production-bar 4.3). Real pointer and keyboard input only. Controls are found by visible text,
  * role or label. `window.__dc` is read for assertions and never used to drive. Map bodies are clicked at the centre of
- * their accessible marker (role "img", e.g. "Amazon EC2: EC2 unit 1"), so no test id is needed.
+ * their accessible marker (role "img", e.g. "Amazon EC2: storefront-web-1"), so no test id is needed.
  */
 
 type Dc = {
@@ -18,10 +18,10 @@ async function openAws(page: Page, size = { width: 1440, height: 900 }) {
   await page.setViewportSize(size);
   await page.goto('/');
   await page.getByRole('button', { name: 'AWSCraft' }).click();
-  await expect(page.getByRole('img', { name: body('EC2 unit 1') })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('img', { name: body('storefront-web-1') })).toBeVisible({ timeout: 15_000 });
 }
 
-/** Accessible name of a map body marker: "<service>: <label>" (for example "EC2 unit: EC2 unit 1"). */
+/** Accessible name of a map body marker: "<service>: <label>" (for example "Amazon EC2: storefront-web-1"). */
 const body = (label: string) => new RegExp(`: ${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
 
 /** Centre of a body marker on the page. */
@@ -49,7 +49,15 @@ async function stepUntil(page: Page, text: string) {
   await expect(page.getByText(text, { exact: true }).first()).toBeVisible();
 }
 
-const selectBarracks = (page: Page) => clickBody(page, body('Barracks (Auto Scaling)'));
+const selectAsg = (page: Page) => clickBody(page, body('storefront-asg'));
+/** Destructive changes wait as a change set. They are read and approved in the Change sets panel: the acknowledgement box, then Approve. */
+const approveChangeSet = async (page: Page) => {
+  const panel = page.getByRole('region', { name: 'Change sets' });
+  await panel.getByLabel('I understand this cannot be undone').check();
+  await panel.getByRole('button', { name: 'Approve', exact: true }).click();
+};
+/** The inspector's tabs: Overview, Configuration, Operations, Relationships. */
+const openTab = (page: Page, name: string) => page.getByRole('tab', { name }).click();
 
 /** Page point of a map tile on the ground, from the renderer's camera (iso 64x32 tiles, the VPC is a 10 px plateau). */
 async function tileAt(page: Page, tx: number, ty: number) {
@@ -86,37 +94,37 @@ async function createRds(page: Page, name: string, tx: number, ty: number) {
 }
 
 test.describe('AWSCraft user tasks', () => {
-  test('reinforce to 4: the size is set in the card options, labels read the real N, and the label rule holds', async ({ page }) => {
+  test('set desired capacity to 4: the size is set in the card options, labels read the real N, and the label rule holds', async ({ page }) => {
     await openAws(page);
     await expect(page.getByText('Idle: no fleet change in progress')).toBeVisible();
-    await selectBarracks(page);
-    await page.getByRole('button', { name: 'Options' }).first().click();
-    await page.getByLabel(/Fleet size/).fill('4');
-    await page.getByRole('button', { name: /^Run Reinforce/ }).click();
+    await selectAsg(page);
+    await page.getByRole('button', { name: /^Options for Set desired capacity/ }).click();
+    await page.getByLabel(/^Desired capacity/).fill('4');
+    await page.getByRole('button', { name: /^Run Set desired capacity/ }).click();
     // requested 4 and still two in service: the label says what it counts instead of "N of 4 ready"
     await expect(page.getByText('2 healthy of 4 requested, 2 in service')).toBeVisible();
-    await expect(page.getByText('Reinforce the fleet to 4 units')).toBeVisible();
+    await expect(page.getByText('Set desired capacity of storefront-asg to 4')).toBeVisible();
     await expect(page.getByText('2 of 4 ready')).toHaveCount(0);
-    await step(page, 2); // desired 4, then one unit in service
+    await step(page, 2); // desired 4, then one instance in service
     await expect(page.getByText('2 healthy of 4 requested, 3 in service')).toBeVisible();
     await stepUntil(page, '4 of 4 ready');
     expect(await read(page, (dc) => dc.aws())).toMatchObject({ observedDesired: 4, requested: null, converged: true });
     await expect(page.getByText(/Simulator steps \(\d+\)/)).toBeVisible(); // collapsed step list under the job
   });
 
-  test('the demo still reads "2 of 3 ready" then "3 of 3 ready", and group 1 recalls the original two units', async ({ page }) => {
+  test('the demo still reads "2 of 3 ready" then "3 of 3 ready", and group 1 recalls the original two instances', async ({ page }) => {
     await openAws(page);
     await expect(page.getByText(/of \d+ ready/)).toHaveCount(0);
-    // box-select the two original units, save group 1, clear, recall with 1
-    const a = await centreOf(page, body('EC2 unit 1'));
-    const b = await centreOf(page, body('EC2 unit 2'));
+    // box-select the two original instances, save group 1, clear, recall with 1
+    const a = await centreOf(page, body('storefront-web-1'));
+    const b = await centreOf(page, body('storefront-web-2'));
     await page.mouse.move(Math.min(a.x, b.x) - 40, Math.min(a.y, b.y) - 15);
     await page.mouse.down();
     await page.mouse.move(Math.max(a.x, b.x) + 40, Math.max(a.y, b.y) + 15, { steps: 8 });
     await page.mouse.up();
     await page.keyboard.press('Control+1');
-    await selectBarracks(page);
-    await page.getByRole('button', { name: /^Reinforce to 3/ }).click();
+    await selectAsg(page);
+    await page.getByRole('button', { name: /^Set desired capacity to 3/ }).click();
     await expect(page.getByText('2 healthy of 3 requested, 2 in service')).toBeVisible();
     await stepUntil(page, '2 of 3 ready');
     await stepUntil(page, '3 of 3 ready');
@@ -125,38 +133,46 @@ test.describe('AWSCraft user tasks', () => {
     await expect.poll(() => read(page, (dc) => (window as unknown as { __dc: { selection(): string[] } }).__dc.selection())).toEqual(['ec2-1', 'ec2-2']);
   });
 
-  test('scale in shows what it removes, runs from observations only, and cannot be undone', async ({ page }) => {
+  test('lowering the desired capacity says it terminates instances, runs from observations only, and cannot be undone', async ({ page }) => {
     await openAws(page);
-    await selectBarracks(page);
-    await page.getByRole('button', { name: /^Reinforce to 3/ }).click();
+    await selectAsg(page);
+    await page.getByRole('button', { name: /^Set desired capacity to 3/ }).click();
     await stepUntil(page, '3 of 3 ready');
-    await page.getByRole('button', { name: /^Scale in/ }).click();
-    await page.getByLabel(/^Scale in to/).fill('1');
-    await expect(page.getByText(/This removes 2 units: the fleet goes from 3 to 1/)).toBeVisible();
-    await expect(page.getByText(/^Cannot be undone\. Scale in removes units/)).toBeVisible(); // the capability's own irreversible sentence
-    await page.getByRole('button', { name: /^Run Scale in/ }).click();
-    await expect(page.getByText('Scale in the fleet to 1 unit')).toBeVisible();
+    await page.getByRole('button', { name: /^Options for Set desired capacity/ }).click();
+    await page.getByLabel(/^Desired capacity/).fill('1');
+    await expect(page.getByText(/^Cannot be undone\. A group size change runs to completion; lowering the desired capacity terminates instances/)).toBeVisible(); // the capability's own irreversible sentence
+    await page.getByRole('button', { name: /^Run Set desired capacity/ }).click();
+    await expect(page.getByText('Set desired capacity of storefront-asg to 1')).toBeVisible();
     await expect(page.getByText('Scaling in to 1: 3 healthy, 3 in service')).toBeVisible();
     await stepUntil(page, '1 of 1 ready');
     expect(await read(page, (dc) => dc.aws())).toMatchObject({ observedDesired: 1, converged: true });
     await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
-    // the fleet cannot go below 1
-    await selectBarracks(page);
-    await expect(page.getByText(/cannot go below 1 unit/).first()).toBeVisible();
+    // the group's own minimum size is 1: 0 is refused with the limits in the sentence
+    await page.getByRole('button', { name: /^Options for Set desired capacity/ }).click();
+    await page.getByLabel(/^Desired capacity/).fill('0');
+    await page.getByRole('button', { name: /^Run Set desired capacity/ }).click();
+    await expect(page.getByText(/minimum size is 1 and its maximum size is 4/).first()).toBeVisible();
   });
 
-  test('terminate one selected unit; the last unit cannot be terminated; there is no move command', async ({ page }) => {
+  test('terminate one instance is a change set you approve; the last instance cannot be terminated; there is no move command', async ({ page }) => {
     await openAws(page);
-    await clickBody(page, body('EC2 unit 1'));
-    await page.getByRole('button', { name: /^Terminate unit/ }).click();
-    await expect(page.getByText(/Terminate EC2 unit 1\?.*cannot be undone/)).toBeVisible();
-    await page.getByRole('button', { name: /^Run Terminate unit/ }).click();
-    await expect(page.getByText('Terminate EC2 unit 1', { exact: true })).toBeVisible(); // queue row names the unit
+    await clickBody(page, body('storefront-web-1'));
+    await page.getByRole('button', { name: /^Terminate instance/ }).click();
+    await expect(page.getByText(/Terminate storefront-web-1\?.*cannot be undone/)).toBeVisible();
+    await page.getByRole('button', { name: /^Run Terminate instance/ }).click();
+    await expect(page.getByText('Terminate instance storefront-web-1', { exact: true })).toBeVisible(); // queue row names the instance
+    // destructive: nothing has happened yet, the change set waits for approval, and the panel shows what it would do first
+    const preview = page.getByRole('region', { name: /Preview of change set: Terminate instance/ });
+    await expect(preview).toContainText('Cannot be undone');
+    await expect(preview).toContainText('Runs in: Local simulator');
+    await expect(page.getByRole('img', { name: body('storefront-web-1') })).toBeVisible();
+    expect(await read(page, (dc) => dc.aws())).toMatchObject({ observedDesired: 2, requested: null });
+    await approveChangeSet(page);
     await stepUntil(page, '1 of 1 ready');
-    await expect(page.getByRole('img', { name: body('EC2 unit 1') })).toHaveCount(0);
-    await clickBody(page, body('EC2 unit 2'));
-    await expect(page.getByText(/cannot go below 1 unit: this is the last one/).first()).toBeVisible();
-    await expect(page.getByRole('button', { name: /^Terminate unit/ })).toBeDisabled(); // the last unit: the card is off, with the reason on it (RA1 L-6)
+    await expect(page.getByRole('img', { name: body('storefront-web-1') })).toHaveCount(0);
+    await clickBody(page, body('storefront-web-2'));
+    await expect(page.getByText(/the group cannot go below its minimum size: this is the last instance it may keep/).first()).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Terminate instance/ })).toBeDisabled(); // the last instance: the card is off, with the reason on it (RA1 L-6)
     await expect(page.getByRole('button', { name: /^Move\b/i })).toHaveCount(0);
   });
 
@@ -203,13 +219,14 @@ test.describe('AWSCraft user tasks', () => {
     await openAws(page);
     await createBucket(page, 'edit-me', 18, 5);
     await clickBody(page, body('edit-me'));
+    await openTab(page, 'Configuration');
     await page.getByLabel('Versioning').selectOption('Enabled');
     await page.getByLabel('Default encryption').selectOption('SSE-KMS');
     await page.getByRole('button', { name: 'Save changes' }).click();
     await expect(page.getByText('Edit bucket edit-me: versioning Enabled, encryption SSE-KMS')).toBeVisible();
     await expect(page.getByLabel('Versioning')).toHaveValue('Enabled');
     expect(await read(page, (dc) => Object.values(dc.state().entities).find((e) => e.label === 'edit-me')?.props['versioning'])).toBe('Enabled');
-    await expect(page.getByRole('textbox', { name: /name/i })).toHaveCount(0); // no way to rename
+    await expect(page.getByRole('textbox', { name: /^name$/i })).toHaveCount(0); // no way to rename
     await page.getByRole('button', { name: 'Delete bucket…' }).click();
     await expect(page.getByText(/Delete bucket "edit-me"\?.*cannot be undone.*name becomes free/)).toBeVisible();
     await page.getByRole('button', { name: 'Keep it' }).click();
@@ -222,12 +239,14 @@ test.describe('AWSCraft user tasks', () => {
 
     await createRds(page, 'orders-db', 11, 9.5);
     await clickBody(page, body('orders-db'));
+    await openTab(page, 'Configuration');
     await page.getByLabel('Multi-AZ standby').check();
     await page.getByLabel(/Backup retention/).fill('14');
     await page.getByRole('button', { name: 'Save changes' }).click();
     await expect(page.getByText('Edit database orders-db: Multi-AZ on, backups 14 days')).toBeVisible();
     // the starter base cannot be edited or deleted
-    await clickBody(page, body('Storehouse (RDS)'));
+    await clickBody(page, body('storefront-db'));
+    await openTab(page, 'Configuration');
     await expect(page.getByRole('button', { name: 'Save changes' })).toHaveCount(0);
     await expect(page.getByText(/starter base and cannot be changed here/).first()).toBeVisible();
   });
@@ -238,43 +257,43 @@ test.describe('AWSCraft user tasks', () => {
     const zoom = async () => Number(await group.getAttribute('data-zoom'));
     expect(await zoom()).toBe(1);
     await expect(page.getByRole('button', { name: 'Zoom out' })).toBeDisabled();
-    const home = await centreOf(page, body('EC2 unit 1'));
+    const home = await centreOf(page, body('storefront-web-1'));
     await page.mouse.move(home.x, home.y);
     for (let i = 0; i < 4; i++) await page.mouse.wheel(0, -200);
     await expect.poll(zoom).toBeGreaterThan(2);
-    const zoomed = await centreOf(page, body('EC2 unit 1')); // zoom is about the pointer: the unit stays near it
+    const zoomed = await centreOf(page, body('storefront-web-1')); // zoom is about the pointer: the instance stays near it
     expect(Math.hypot(zoomed.x - home.x, zoomed.y - home.y)).toBeLessThan(120);
     await page.mouse.move(home.x, home.y);
     await page.mouse.down({ button: 'middle' });
     await page.mouse.move(home.x - 160, home.y - 90, { steps: 6 });
     await page.mouse.up({ button: 'middle' });
-    const panned = await centreOf(page, body('EC2 unit 1'));
+    const panned = await centreOf(page, body('storefront-web-1'));
     expect(panned.x).toBeLessThan(zoomed.x - 100);
     await page.getByRole('button', { name: 'Pan right' }).click();
-    await expect.poll(async () => (await centreOf(page, body('EC2 unit 1'))).x).toBeLessThan(panned.x - 20);
+    await expect.poll(async () => (await centreOf(page, body('storefront-web-1'))).x).toBeLessThan(panned.x - 20);
     const mm = (await page.getByLabel('minimap').boundingBox())!;
-    const before = await centreOf(page, body('EC2 unit 1'));
+    const before = await centreOf(page, body('storefront-web-1'));
     await page.mouse.click(mm.x + mm.width * 0.8, mm.y + mm.height * 0.62); // minimap click jumps toward the east shore
-    await expect.poll(async () => Math.abs((await centreOf(page, body('EC2 unit 1'))).x - before.x)).toBeGreaterThan(40);
+    await expect.poll(async () => Math.abs((await centreOf(page, body('storefront-web-1'))).x - before.x)).toBeGreaterThan(40);
     await page.getByRole('button', { name: 'Zoom out' }).click();
     await page.getByRole('button', { name: 'Zoom in' }).click();
     await page.getByRole('button', { name: 'Reset view' }).click();
     await expect.poll(zoom).toBe(1);
-    const back = await centreOf(page, body('EC2 unit 1'));
+    const back = await centreOf(page, body('storefront-web-1'));
     expect(Math.hypot(back.x - home.x, back.y - home.y)).toBeLessThan(2);
     // selecting still works with a moved camera
     await page.mouse.move(home.x, home.y);
     await page.mouse.wheel(0, -300);
-    const z = await centreOf(page, body('EC2 unit 1'));
+    const z = await centreOf(page, body('storefront-web-1'));
     await page.mouse.click(z.x, z.y);
-    await expect(page.getByRole('button', { name: /^Terminate unit/ })).not.toHaveAttribute('aria-disabled', 'true');
+    await expect(page.getByRole('button', { name: /^Terminate instance/ })).not.toHaveAttribute('aria-disabled', 'true');
   });
 
   test('reload and continue: fleet, bucket and queue return; replay submits nothing', async ({ page }) => {
     await openAws(page);
     await createBucket(page, 'keep-me', 18, 5);
-    await selectBarracks(page);
-    await page.getByRole('button', { name: /^Reinforce to 3/ }).click();
+    await selectAsg(page);
+    await page.getByRole('button', { name: /^Set desired capacity to 3/ }).click();
     await step(page, 2);
     await expect(page.getByText('2 of 3 ready')).toBeVisible();
     await page.reload();
@@ -282,7 +301,7 @@ test.describe('AWSCraft user tasks', () => {
     await expect(page.getByText('2 of 3 ready')).toBeVisible();
     expect(await read(page, (dc) => dc.stats())).toEqual({ commandsAccepted: 0, jobsSubmitted: 0, adapterCalls: 0 });
     await stepUntil(page, '3 of 3 ready'); // continue where we left off
-    await expect(page.getByText('Reinforce the fleet to 3 units')).toBeVisible();
+    await expect(page.getByText('Set desired capacity of storefront-asg to 3')).toBeVisible();
     await page.reload();
     await expect(page.getByText('3 of 3 ready')).toBeVisible({ timeout: 15_000 });
     expect(await read(page, (dc) => dc.stats())).toEqual({ commandsAccepted: 0, jobsSubmitted: 0, adapterCalls: 0 });

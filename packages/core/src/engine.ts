@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { DispatchResult } from './core';
 
 /**
- * Engine-driver contract (G-RTS-50, 51). Design: `docs/rts/core-driver.md`.
+ * Engine-driver contract (G-RTS-50, 51). Design: `.crew/rts/core-driver.md`.
  *
  * A real-time domain runs a deterministic engine OUTSIDE the journal, driven by a timer that lives in the host (core stays timer-free).
  * The driver records what the platform must keep through `core.engine(domain)`: a sync (discrete outcomes plus the engine state hash)

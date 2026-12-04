@@ -1,14 +1,20 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import type { PlacementPreview, Point, Rect, RendererRegistration, StateView } from '@directorcraft/core';
 import type { RendererComponentSlot, SurfaceRendererComponent, SurfaceRendererContract, SurfaceRendererProps } from '@directorcraft/surface';
 import { EDGE_SCROLL_TILES_PER_SECOND, clampCamera, edgeScrollDirection, panByPixels, screenToWorld, zoomAtPixel, zoomIn, zoomOut, type CameraState, type CameraStore } from './camera';
 import type { ArtImage, ArtPack } from './canvasTypes';
 import type { RGB } from './color';
 import type { EngineView } from './engineView';
+import type { RtsRendererApi } from '../render3d/rendererApi';
 import { RtsMinimap, attachMinimapInput, surfaceMinimap } from './minimap';
 import { RtsRenderer, type UiState } from './renderer';
 import { PLACEHOLDER_LABEL } from './placeholderArt';
 import { readTokensFrom } from './tokens';
+import type { Rts3dRenderer } from '../render3d/Rts3dRenderer';
+import { RtsView3d, ViewToggle, type Rts3dKit } from '../render3d/RtsView3d';
+import { createViewModeStore, edgeScrollBlocked, onTheMap, prefersReducedMotion, type ViewModeStore } from '../render3d/rendererApi';
+
+export { edgeScrollBlocked, prefersReducedMotion };
 
 export interface RtsRendererDeps {
   readonly engine: EngineView;
@@ -21,14 +27,21 @@ export interface RtsRendererDeps {
   readonly onMinimapOrder?: (point: { x: number; y: number }) => void;
   /** Edge scrolling of the map by this renderer. Off by default: the surface has its own opt-in edge scroll for the camera it owns. */
   readonly edgeScroll?: boolean;
+  /** Where the 2D / 3D choice lives. Default: `dc:rts-view` in localStorage, `?view=` in the URL wins, 3D when WebGL is there, else 2D. */
+  readonly viewMode?: ViewModeStore;
 }
-
-export const prefersReducedMotion = (): boolean => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** Everything R3 needs to register the map: the live renderer, its minimap, the contract and the component. */
 export interface RtsRendererKit {
+  /** The 2D renderer (always there). See `renderer3d` for the WebGL one. */
   readonly renderer: RtsRenderer;
   readonly minimap: RtsMinimap;
+  /** The 3D renderer and its minimap, available after the first 3D view opens. */
+  readonly renderer3d: Rts3dRenderer | null;
+  readonly minimap3d: RtsMinimap | null;
+  /** The 2D / 3D choice: read it, switch it, follow it. */
+  readonly view: ViewModeStore;
+  /** Delegates to whichever renderer is showing. */
   readonly contract: SurfaceRendererContract;
   readonly component: SurfaceRendererComponent;
   readonly registration: RendererRegistration;
@@ -37,28 +50,68 @@ export interface RtsRendererKit {
 }
 
 export function createRtsRenderer(deps: RtsRendererDeps, id = 'rts-map'): RtsRendererKit {
-  const renderer = new RtsRenderer({ engine: deps.engine, camera: deps.camera, art: deps.art, recolour: deps.recolour, reducedMotion: prefersReducedMotion });
-  const minimap = new RtsMinimap(renderer, (w, h) => {
+  const mkCanvas = (w: number, h: number): HTMLCanvasElement => {
     const c = document.createElement('canvas');
     c.width = w;
     c.height = h;
     return c;
-  });
-  const contract: SurfaceRendererContract = {
-    hitTest: (pt: Point, _v: StateView) => renderer.hitTest(pt),
-    entitiesInRect: (r: Rect, _v: StateView) => renderer.entitiesInRect(r),
-    pick: (type: string, pt: Point, _v: StateView) => renderer.pick(type, pt),
-    toWorld: (pt: Point) => renderer.toWorld(pt),
-    toViewport: (w: Point) => renderer.toViewport(w),
-    locate: (id: string) => renderer.locate(id),
-    snap: (w: Point, ctx: { readonly archetypeId: string }) => renderer.snap(w, ctx.archetypeId),
-    // `pt` is the snapped footprint origin in world tiles (the surface applies toWorld, then snap, before it asks): see placement-units.md.
-    previewPlacement: (pt: Point, archetypeId: string, _p: unknown, _v: StateView): PlacementPreview => renderer.previewOrigin(pt, archetypeId),
-    renderMinimap: (canvas: unknown, _v: StateView) => minimap.render(canvas as HTMLCanvasElement, [], performance.now()),
   };
-  const component: SurfaceRendererComponent = (p) => <RtsView {...p} kit={{ renderer, minimap, contract, deps }} />;
-  const slot: RendererComponentSlot = { render: component, minimap: surfaceMinimap(minimap) };
-  return { renderer, minimap, contract, component, registration: { id, component: slot, contract }, dispose: () => renderer.dispose() };
+  const view = deps.viewMode ?? createViewModeStore();
+  const renderer = new RtsRenderer({ engine: deps.engine, camera: deps.camera, art: deps.art, recolour: deps.recolour, reducedMotion: prefersReducedMotion });
+  const minimap = new RtsMinimap(renderer, mkCanvas);
+  let kit3d: Rts3dKit | null = null;
+  const active = (): RtsRendererApi => (view.get() === '3d' && kit3d ? kit3d.renderer : renderer);
+  const activeMinimap = (): RtsMinimap => (view.get() === '3d' && kit3d ? kit3d.minimap : minimap);
+  const contract: SurfaceRendererContract = {
+    hitTest: (pt: Point, _v: StateView) => active().hitTest(pt),
+    entitiesInRect: (r: Rect, _v: StateView) => active().entitiesInRect(r),
+    pick: (type: string, pt: Point, _v: StateView) => active().pick(type, pt),
+    toWorld: (pt: Point) => active().toWorld(pt),
+    toViewport: (w: Point) => active().toViewport(w),
+    locate: (id: string) => active().locate(id),
+    snap: (w: Point, ctx: { readonly archetypeId: string }) => active().snap(w, ctx.archetypeId),
+    // `pt` is the snapped footprint origin in world tiles (the surface applies toWorld, then snap, before it asks): see placement-units.md.
+    previewPlacement: (pt: Point, archetypeId: string, _p: unknown, _v: StateView): PlacementPreview => active().previewOrigin(pt, archetypeId),
+    renderMinimap: (canvas: unknown, _v: StateView) => activeMinimap().render(canvas as HTMLCanvasElement, [], performance.now()),
+  };
+  const kit2d: Kit = { renderer, minimap, contract, deps, view };
+  let disposed = false;
+  const WebGLView = lazy<SurfaceRendererComponent>(async () => {
+    try {
+      const { Rts3dRenderer } = await import('../render3d/Rts3dRenderer');
+      if (disposed) return { default: () => null };
+      const webgl = new Rts3dRenderer({ engine: deps.engine, camera: deps.camera, art: deps.art, recolour: deps.recolour, reducedMotion: prefersReducedMotion });
+      const kit: Rts3dKit = { renderer: webgl, minimap: new RtsMinimap(webgl, mkCanvas), contract, deps, view };
+      kit3d = kit;
+      return { default: (p: SurfaceRendererProps) => <RtsView3d {...p} kit={kit} /> };
+    } catch {
+      // Keep the game playable when a WebGL chunk cannot be loaded.
+      if (!disposed) view.fallBack();
+      return { default: () => null };
+    }
+  });
+  const component: SurfaceRendererComponent = (p) => {
+    const mode = useSyncExternalStore(view.subscribe, view.get, view.get);
+    return mode === '3d'
+      ? <Suspense fallback={<span role="status">Loading the 3D map…</span>}><WebGLView {...p} /></Suspense>
+      : <RtsView {...p} kit={kit2d} />;
+  };
+  const slot: RendererComponentSlot = { render: component, minimap: (canvas, v, ctx) => surfaceMinimap(activeMinimap())(canvas, v, ctx) };
+  return {
+    renderer,
+    minimap,
+    get renderer3d() { return kit3d?.renderer ?? null; },
+    get minimap3d() { return kit3d?.minimap ?? null; },
+    view,
+    contract,
+    component,
+    registration: { id, component: slot, contract },
+    dispose: () => {
+      disposed = true;
+      renderer.dispose();
+      kit3d?.renderer.dispose();
+    },
+  };
 }
 
 interface Kit {
@@ -66,25 +119,14 @@ interface Kit {
   readonly minimap: RtsMinimap;
   readonly contract: SurfaceRendererContract;
   readonly deps: RtsRendererDeps;
-}
-
-/** Edge scrolling waits while a dialog is open (setup, menu, help, saved games, result) or the window is not the one being used. */
-export function edgeScrollBlocked(doc: Document = document): boolean {
-  return !doc.hasFocus() || doc.querySelector('[role="dialog"], [role="alertdialog"]') !== null;
-}
-/** True when the event target is the map (its canvas or the viewport layer around it), not a control or panel drawn over or beside it. */
-function onTheMap(root: HTMLElement, target: EventTarget | null): boolean {
-  const t = target as Node | null;
-  if (!t || !(t instanceof Node)) return false;
-  if (root.contains(t)) return !(t as Element).closest?.('[data-rts-map-controls]');
-  return t.contains(root); // the surface's hit layer around the map
+  readonly view: ViewModeStore;
 }
 
 const ctl: CSSProperties = { minWidth: 28, padding: '2px 6px' };
 
 /** The RTS map. Frames come from a requestAnimationFrame loop reading the latest props; React renders do not drive them. */
 function RtsView({ kit, ...p }: SurfaceRendererProps & { kit: Kit }) {
-  const { renderer, minimap, contract, deps } = kit;
+  const { renderer, minimap, contract, deps, view } = kit;
   const rootRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const latest = useRef(p);
@@ -318,6 +360,7 @@ function RtsView({ kit, ...p }: SurfaceRendererProps & { kit: Kit }) {
         {button('Zoom out', '\u2212', cam(zoomOut))}
         {button('Zoom in', '+', cam(zoomIn))}
         {button('Centre on my base', 'Base', cam((c) => (home ? { ...c, x: home.x + 0.5, y: home.y + 0.5 } : c)))}
+        {!view.unavailable() && <ViewToggle view={view} mode="2d" />}
       </div>
       <div
         data-testid="rts-art-status"

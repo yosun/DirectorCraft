@@ -31,6 +31,7 @@ export interface CardCell {
   /** Plain-words reason this cannot be used now, or null. */
   readonly reason: string | null;
   readonly irreversible?: string;
+  readonly support?: NonNullable<CapabilityRegistration['support']>;
   readonly cap?: CapabilityRegistration;
   readonly page?: CardPageSpec;
   /** Entities a command from this cell goes to (the active subgroup, filtered by the capability's archetypes). */
@@ -165,6 +166,7 @@ export function buildCard(i: CardInput): CardModel {
       requirements: requirementLines(meta, ctx),
       reason,
       ...(cap.irreversible ? { irreversible: cap.irreversible } : {}),
+      ...(cap.support ? { support: cap.support } : {}),
       cap,
       entityIds: ids,
     };

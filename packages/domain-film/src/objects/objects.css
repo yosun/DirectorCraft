@@ -1,0 +1,438 @@
+/* 3D objects: the double-click popover, the 3D Objects widget and the shared "Add a 3D object" form. Theme variables only. */
+.dc-widget[data-slot='objects'] {
+  position: fixed;
+  z-index: 30;
+  top: 100px;
+  right: 8px;
+  bottom: 196px;
+  width: min(440px, calc(100vw - 16px));
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-shadow: 0 10px 36px rgb(0 0 0 / 45%);
+}
+@media (max-width: 700px) {
+  .dc-widget[data-slot='objects'] {
+    top: 60px;
+    bottom: 8px;
+  }
+}
+.obj-widget {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--dc-text);
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding-right: 4px;
+}
+.obj-h {
+  margin: 0 0 4px;
+  font-size: 12px;
+}
+.obj-popover {
+  position: absolute;
+  z-index: 25;
+  overflow: auto;
+  padding: 8px 10px 10px;
+  background: var(--dc-panel);
+  color: var(--dc-text);
+  border: 1px solid var(--dc-panel-edge);
+  border-radius: 6px;
+  box-shadow: 0 10px 36px rgb(0 0 0 / 45%);
+  font-size: 12px;
+  pointer-events: auto;
+}
+.obj-popover-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.obj-adder {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.obj-where {
+  margin: 0;
+}
+.obj-where-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.obj-where-fields input {
+  width: 64px;
+}
+.obj-tabs {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.obj-tab[aria-selected='true'] {
+  outline: 2px solid var(--dc-accent);
+  outline-offset: -2px;
+}
+.obj-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.obj-dim {
+  color: var(--dc-text-dim, var(--dc-text));
+}
+.obj-note {
+  margin: 0;
+}
+.obj-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 4px;
+}
+.obj-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+  margin-bottom: 6px;
+}
+.obj-swatch {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 4px;
+  border: 2px solid var(--dc-panel-edge);
+  cursor: pointer;
+}
+.obj-swatch[aria-checked='true'] {
+  border-color: var(--dc-select, var(--dc-accent));
+  box-shadow: 0 0 0 2px var(--dc-panel);
+}
+.obj-colour {
+  width: 28px;
+  height: 24px;
+  padding: 0;
+}
+.obj-drop {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: flex-start;
+  padding: 10px;
+  border: 2px dashed var(--dc-panel-edge);
+  border-radius: 6px;
+}
+.obj-drop[data-over='true'] {
+  border-color: var(--dc-accent);
+}
+.obj-url,
+.obj-key {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.obj-url label,
+.obj-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.obj-url input,
+.obj-field input[type='text'],
+.obj-field input[type='password'],
+.obj-field textarea {
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+}
+.obj-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.obj-item {
+  display: flex;
+  gap: 6px;
+  justify-content: space-between;
+  align-items: center;
+  padding: 4px 6px;
+  border: 1px solid var(--dc-panel-edge);
+  border-radius: 4px;
+}
+.obj-item[data-selected='true'] {
+  border-color: var(--dc-select, var(--dc-accent));
+}
+.obj-item-main {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.obj-item-main strong {
+  overflow-wrap: anywhere;
+}
+.obj-actions {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+}
+.obj-badge {
+  align-self: flex-start;
+  font-size: 10px;
+  padding: 0 5px;
+  border-radius: 8px;
+  border: 1px solid var(--dc-panel-edge);
+}
+.obj-routes,
+.obj-prefer {
+  border: 1px solid var(--dc-panel-edge);
+  border-radius: 4px;
+  margin: 0;
+  padding: 4px 8px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.obj-route {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+}
+.obj-thumb {
+  max-width: 120px;
+  max-height: 120px;
+  border-radius: 4px;
+  border: 1px solid var(--dc-panel-edge);
+}
+.obj-go {
+  align-self: flex-start;
+  font-weight: 700;
+}
+.obj-link {
+  padding: 0 4px;
+}
+.obj-jobs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.obj-job {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  align-items: center;
+  padding: 4px 6px;
+  border: 1px solid var(--dc-panel-edge);
+  border-radius: 4px;
+}
+.obj-stage-drop {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  border: 3px dashed var(--dc-accent);
+  background: rgb(0 0 0 / 25%);
+  color: var(--dc-text);
+  font-weight: 700;
+}
+.film-drop-note {
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  z-index: 22;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  max-width: min(420px, calc(100% - 24px));
+  padding: 4px 6px 4px 10px;
+  background: var(--dc-panel);
+  color: var(--dc-text);
+  border: 1px solid var(--dc-panel-edge);
+  border-radius: 4px;
+  font-size: 12px;
+  pointer-events: auto;
+}
+/* Keys and the approval of an intermediary picture (Generate tab). */
+.obj-keys {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.obj-key-row {
+  margin: 0;
+}
+.obj-key-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  justify-content: space-between;
+}
+.obj-optional-keys summary {
+  cursor: pointer;
+}
+.obj-optional-keys[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.obj-approval-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgb(0 0 0 / 55%);
+}
+.obj-approval {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(940px, 100%);
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  padding: 12px 14px 14px;
+  background: var(--dc-panel);
+  color: var(--dc-text);
+  border: 2px solid var(--dc-accent);
+  border-radius: 8px;
+  box-shadow: 0 16px 48px rgb(0 0 0 / 55%);
+  font-size: 13px;
+}
+.obj-approval:focus {
+  outline: none;
+}
+.obj-approval-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.obj-approval-head .obj-h {
+  font-size: 14px;
+  margin: 0;
+}
+.obj-approval-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+@media (max-width: 700px) {
+  .obj-approval-body {
+    grid-template-columns: 1fr;
+  }
+}
+.obj-approval-picture,
+.obj-approval-side {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.obj-waiting {
+  margin: 0;
+}
+.obj-approval p {
+  margin: 0;
+}
+.obj-draft {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.obj-draft img {
+  width: 100%;
+  max-height: calc(100vh - 220px);
+  aspect-ratio: 1;
+  object-fit: contain;
+  border-radius: 4px;
+  border: 1px solid var(--dc-panel-edge);
+  background: var(--dc-world-bg, var(--dc-panel));
+}
+.obj-draft-empty {
+  width: 100%;
+  aspect-ratio: 1;
+  border: 1px dashed var(--dc-panel-edge);
+  border-radius: 4px;
+}
+.obj-versions {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.obj-version {
+  position: relative;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  border: 2px solid var(--dc-panel-edge);
+  border-radius: 4px;
+  background: var(--dc-panel);
+  cursor: pointer;
+}
+.obj-version[aria-pressed='true'] {
+  border-color: var(--dc-select, var(--dc-accent));
+}
+.obj-version img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 2px;
+}
+.obj-version span {
+  position: absolute;
+  right: 2px;
+  bottom: 1px;
+  padding: 0 3px;
+  font-size: 10px;
+  background: var(--dc-panel);
+  color: var(--dc-text);
+  border-radius: 3px;
+}
+.obj-check ul {
+  margin: 2px 0 0;
+  padding-left: 18px;
+}
+.obj-check[data-state='ok'] strong::before {
+  content: '✓ ';
+}
+.obj-fix {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.obj-fixers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.obj-fixer {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.obj-approve-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}

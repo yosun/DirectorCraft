@@ -73,7 +73,7 @@ export const BUILD_ORDERS: readonly BuildOrder[] = [
     steps: [
       { b: 'granary', n: 1 },
       { b: 'muster-hall', n: 1 },
-      { x: 2, g: { w: 7, a: 24 } },
+      { x: 2, g: { w: 7, a: 8 } },
       { b: 'muster-hall', n: 2, g: { r: 300 } },
       { b: 'lore-hall', n: 1, g: { a: 10 } },
       { tw: 1, g: { a: 12, t: 420 } },
@@ -99,7 +99,7 @@ export const BUILD_ORDERS: readonly BuildOrder[] = [
     steps: [
       { b: 'longhouse', n: 1 },
       { b: 'war-pit', n: 1 },
-      { x: 2, g: { w: 7, a: 24 } },
+      { x: 2, g: { w: 7, a: 8 } },
       { b: 'war-pit', n: 2, g: { r: 300 } },
       { b: 'rune-circle', n: 1, g: { a: 10 } },
       { tw: 1, g: { a: 12, t: 420 } },

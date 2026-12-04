@@ -64,7 +64,7 @@ export function ShotPanel({ api }: SurfacePanelProps) {
         </button>
       </form>
       <small data-testid="shot-length-now">
-        The shot is {fmt(duration)} s long ({MIN_SHOT_LENGTH} to {MAX_SHOT_LENGTH} s). The timeline, scrub bar and every move follow it.
+        The shot is {fmt(duration)} s long. Set {MIN_SHOT_LENGTH}–{MAX_SHOT_LENGTH} s.
       </small>
       {error && (
         <small role="alert" className="film-error">
@@ -97,15 +97,15 @@ export function CameraPanel({ api }: SurfacePanelProps) {
     <Boxed id="camera" title="Camera">
       <div className="film-grid" role="group" aria-label="Camera controls">
         <span>Orbit</span>
-        <Arrow label="Orbit left" text="◀" onClick={() => cameraView.orbitBy(-O, 0)} />
-        <Arrow label="Orbit right" text="▶" onClick={() => cameraView.orbitBy(O, 0)} />
-        <Arrow label="Tilt up" text="▲" onClick={() => cameraView.orbitBy(0, -O)} />
-        <Arrow label="Tilt down" text="▼" onClick={() => cameraView.orbitBy(0, O)} />
+        <Arrow label="Orbit left" text="←" onClick={() => cameraView.orbitBy(-O, 0)} />
+        <Arrow label="Orbit right" text="→" onClick={() => cameraView.orbitBy(O, 0)} />
+        <Arrow label="Tilt up" text="↑" onClick={() => cameraView.orbitBy(0, -O)} />
+        <Arrow label="Tilt down" text="↓" onClick={() => cameraView.orbitBy(0, O)} />
         <span>Pan</span>
-        <Arrow label="Pan left" text="◀" onClick={() => pan(-P, 0)} />
-        <Arrow label="Pan right" text="▶" onClick={() => pan(P, 0)} />
-        <Arrow label="Pan away" text="▲" onClick={() => pan(0, -P)} />
-        <Arrow label="Pan toward" text="▼" onClick={() => pan(0, P)} />
+        <Arrow label="Pan left" text="←" onClick={() => pan(-P, 0)} />
+        <Arrow label="Pan right" text="→" onClick={() => pan(P, 0)} />
+        <Arrow label="Pan away" text="↑" onClick={() => pan(0, -P)} />
+        <Arrow label="Pan toward" text="↓" onClick={() => pan(0, P)} />
         <span>Zoom</span>
         <Arrow label="Zoom in" text="+" onClick={() => cameraView.zoomBy(0.85)} />
         <Arrow label="Zoom out" text="−" onClick={() => cameraView.zoomBy(1 / 0.85)} />
@@ -132,7 +132,29 @@ export function CameraPanel({ api }: SurfacePanelProps) {
           Move director camera
         </button>
       </div>
-      <small>Middle-drag orbits, Shift + middle-drag pans, the wheel zooms.</small>
+      <div className="film-row">
+        <label className="film-field">
+          Director camera height
+          <input
+            type="range"
+            data-testid="director-height"
+            min={0.6}
+            max={8}
+            step={0.1}
+            value={director.rig.height}
+            disabled={!director.visible}
+            aria-valuetext={`${director.rig.height.toFixed(1)} units`}
+            onChange={(e) => directorView.setRig({ height: Number(e.target.value) })}
+          />
+        </label>
+        <button type="button" className="dc-btn film-btn" data-testid="director-rig-reset" disabled={!director.visible} onClick={() => directorView.resetRig()}>
+          Reset director camera
+        </button>
+      </div>
+      <small>
+        Turn the view: hold Alt (Option) and drag, or middle-drag, or drag the sphere in the corner. Add Shift to pan. The wheel or a pinch zooms,
+        and double-clicking a performer centres on them. The director camera is on the stage: drag its Cam foot to move it and its Aim marker to point it.
+      </small>
     </Boxed>
   );
 }
@@ -193,7 +215,7 @@ export function WaypointsPanel({ api }: SurfacePanelProps) {
           {cues.length < 2 && <small>No path yet. Send {performerName(api.view, one)} somewhere, then add waypoints.</small>}
         </>
       ) : (
-        <small data-testid="way-empty">{ids.length > 1 ? 'Select one performer to edit its waypoints. Add waypoint at playhead works for a whole group.' : 'Select a performer to see its waypoints. Dots on the stage can be dragged.'}</small>
+        <small data-testid="way-empty">{ids.length > 1 ? 'Select one performer to edit its waypoints. Add waypoint at playhead works for a whole group.' : 'Select a performer to edit its path. Drag its dots on the stage to move waypoints.'}</small>
       )}
       <div className="film-row">
         <button
@@ -206,7 +228,6 @@ export function WaypointsPanel({ api }: SurfacePanelProps) {
         >
           Add waypoint at playhead
         </button>
-        {ids.length === 0 && <small>Select a performer first.</small>}
       </div>
       {error && (
         <small role="alert" className="film-error" data-testid="way-error">

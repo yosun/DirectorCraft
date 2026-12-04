@@ -11,6 +11,7 @@ import {
   isCurrent,
   isEffective,
   isInFlight,
+  isLiveMode,
   isRunnable,
   selectCrew,
   workerRefOf,
@@ -19,6 +20,7 @@ import {
 import { MAX_WORKERS, cycleDocuments, nextWorkerSlot, orderWorkers, workerRefOf as workerRefIn } from './workers';
 import { reasons } from './reasons';
 import type { RunJobInput } from './backend';
+import { liveCapabilities } from './live/capabilities';
 
 const effect = (type: string, payload: unknown) => ({ kind: 'domain' as const, domain: DOMAIN, type, payload });
 const crew = (view: StateView) => crewOf(view.state);
@@ -361,8 +363,12 @@ export const CREW_IRREVERSIBLE: Readonly<Record<string, string>> = {
 /** Capabilities the Crew panels already offer with better forms (pickers, confirmations): they stay dispatchable but off the Commands card. */
 export const CREW_OFF_CARD: ReadonlySet<string> = new Set(['supply-documents', 'remove-document', 'remove-worker', 'reassign-assignment', 'cancel-assignment']);
 
+/** Simulator commands refuse first, in plain words, while Kiro Crew (live) mode shows the owner's sessions (X3). */
+const SIMULATOR_ONLY = { id: 'local-simulator-mode', check: ({ view }: CheckContext) => (isLiveMode(view.state) ? reasons.simulatorOnly : true) };
+
 export function crewCapabilities(): CapabilityRegistration<never>[] {
-  return baseCapabilities().map((c) => ({
+  const base = baseCapabilities().map((c) => ({ ...c, prerequisites: [SIMULATOR_ONLY, ...(c.prerequisites ?? [])] }));
+  return [...base, ...liveCapabilities()].map((c) => ({
     ...c,
     ...(CREW_IRREVERSIBLE[c.id] ? { irreversible: CREW_IRREVERSIBLE[c.id] } : {}),
     ...(CREW_OFF_CARD.has(c.id) ? { card: false as const } : {}),

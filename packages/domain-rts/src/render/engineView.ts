@@ -1,5 +1,5 @@
 import type { Ruleset } from '../ruleset';
-import { isEntityExploredBy, isEntityVisibleTo, tileFlags } from '../sim/fog';
+import { isBuildingRemembered, isEntityExploredBy, isEntityVisibleTo, tileFlags } from '../sim/fog';
 import { FLAG_EXPLORED, FLAG_VISIBLE, type EngineEvent, type EngineState, type Entity } from '../sim/state';
 import { footprintOrigin } from '../sim/map';
 
@@ -59,8 +59,10 @@ export function simVisibility(getState: () => EngineState, getPlayer: () => numb
       if (p < 0) return 'visible';
       const s = getState();
       if (isEntityVisibleTo(s, p, e)) return 'visible';
-      // Buildings and neutral nodes stay on the map once seen. Units, projectiles and corpses do not.
-      if ((e.kind === 'building' || e.kind === 'resource') && isEntityExploredBy(s, p, e)) return 'remembered';
+      // A building stays on the map as the player last saw it (the engine's seen list; the renderer draws that record, not the live entity).
+      // A neutral node stays once its ground is explored. Units, projectiles and corpses do not.
+      if (e.kind === 'building') return isBuildingRemembered(s, p, e.id) ? 'remembered' : 'hidden';
+      if (e.kind === 'resource' && isEntityExploredBy(s, p, e)) return 'remembered';
       return 'hidden';
     },
   };

@@ -40,7 +40,7 @@ export async function dragBox(page: Page, a: { x: number; y: number }, b: { x: n
   await page.mouse.up();
 }
 
-/** Box-select exactly the two original EC2 units (RTS rule: body centre of mass inside the box). */
+/** Box-select exactly the two original EC2 instances (RTS rule: body centre of mass inside the box). */
 export async function boxSelectOriginals(page: Page) {
   const a = await bodyPoint(page, 'ec2-1', 18);
   const b = await bodyPoint(page, 'ec2-2', 18);

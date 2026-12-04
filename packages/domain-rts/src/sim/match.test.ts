@@ -68,9 +68,12 @@ function think(s: EngineState, plan: Plan, out: EngineCommand[]): void {
     const def = needSupply ? want('supply') : prods.length < (plan.produce ? 2 : 0) && blds.some((b) => b.defId === supplyDef && b.construction === null) ? want('production') : undefined;
     if (def) {
       // a worker that is walled in by buildings cannot go anywhere: try the next one
+      // sites are spread round the hall on a ring, so the script never packs buildings into a block that walls units in
+      const ring: Array<[number, number]> = [[6, 0], [-6, 0], [0, 6], [0, -6], [6, 6], [-6, -6], [6, -6], [-6, 6], [10, 0], [0, 10], [-10, 0], [0, -10]];
       search: for (const builder of builders) {
-        for (const near of blds.filter((b) => b.construction === null)) {
-          const spot = findPlacement(s, rx, me, def, Math.floor(near.x / TILE), Math.floor(near.y / TILE), 10, { builder: builder.id });
+        for (let k = 0; k < ring.length; k++) {
+          const [ox, oy] = ring[(blds.length + k) % ring.length] as [number, number];
+          const spot = findPlacement(s, rx, me, def, Math.floor(hall.x / TILE) + ox, Math.floor(hall.y / TILE) + oy, 3, { builder: builder.id });
           if (spot) {
             out.push({ ...base, type: 'build', ids: [builder.id], def, tx: spot.tx, ty: spot.ty, queue: false });
             break search;

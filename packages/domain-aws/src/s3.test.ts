@@ -54,7 +54,7 @@ describe('S3 creation fixture (INV-016, T-170..175)', () => {
   it('is discoverable in the build palette by "S3", "bucket" and "storage"', () => {
     const { core } = mkAws();
     for (const q of ['S3', 'bucket', 'storage']) expect(core.registry.searchArchetypes(q, 'aws').map((x) => x.archetype.id)).toContain(ARCH.bucket);
-    expect(core.registry.searchArchetypes('ec2', 'aws').map((x) => x.archetype.id)).toEqual([]); // EC2 units are not creatable
+    expect(core.registry.searchArchetypes('ec2', 'aws').map((x) => x.archetype.id)).toEqual(['AWS::EC2::Instance']); // EC2 instances are creatable since stage 2
   });
 
   it('placement preview: valid on the regional services shore; invalid over a subnet (with reason), the VPC, and for bad names', () => {

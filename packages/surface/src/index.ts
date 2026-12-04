@@ -33,3 +33,5 @@ export { escapeTarget } from './escape';
 export type { EscState, EscTarget } from './escape';
 export { SelectionGrid, AlertsView, ClockControls } from './HudParts';
 export { computeHint } from './hint';
+export { ImageServicePanel } from './ImageServicePanel';
+export type { ImageServiceLike } from './ImageServicePanel';

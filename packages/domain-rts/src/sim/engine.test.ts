@@ -44,9 +44,11 @@ describe('determinism', () => {
     // Re-pinned by R2 (index 1 only): the rules systems now run, so caster energy regenerates and the Halcyon units and buildings
     // gain shields (scifi), idle units fight and a hold order holds. The initial-state hashes (index 0) are unchanged, and rules-compat.test.ts proves
     // the old index 1 values still come out when the rules systems are unplugged.
+    // Re-pinned by fc-b (balance data: mine and tree amounts, fantasy two workers per node, sci-fi shield percent and Pulse Rifleman): both indexes move because the initial state holds the node amounts.
+    // Re-pinned by the path-smoothing change (units walk string-pulled straight lines instead of the A* dog-leg): index 1 only; the initial states are unchanged.
     const golden = {
-      'rts-fantasy': ['0424c010e558f83c', '511fafd29aa2a738'],
-      'rts-scifi': ['94d069a7d4803a56', '9b64a5800e4dd47f'],
+      'rts-fantasy': ['1f2f57e888faca16', 'a6fbd6335e3aa562'],
+      'rts-scifi': ['c947806a658dd981', '949c2ff304d2ab60'],
     } as const;
     for (const id of ['rts-fantasy', 'rts-scifi'] as const) {
       const s = newGame(id, 1, 64, 2);

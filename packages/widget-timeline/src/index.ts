@@ -2,7 +2,7 @@ import type { DomainRegistration } from '@directorcraft/core';
 import { surfaceWidget } from '@directorcraft/surface';
 import { Timeline } from './Timeline';
 
-export { Timeline, SNAP, type DeletableTimedContent } from './Timeline';
+export { Timeline, SNAP, type DeletableTimedContent, type ExportableTimedContent, type KeyframeAddableTimedContent, type TimedContentExport } from './Timeline';
 export const WIDGET_TIMELINE_PACKAGE = '@directorcraft/widget-timeline';
 
 /**

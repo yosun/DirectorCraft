@@ -109,7 +109,7 @@ export const QueuePanel = memo(function QueuePanel(p: QueuePanelProps) {
       </div>
       {!collapsed && visible.length === 0 && (
         <div className="dc-dim" data-testid="queue-empty">
-          {rows.length ? 'All finished rows are hidden. Use Show all to see them again.' : 'Nothing has run yet. Select a unit, then pick a command or right-click the map: each command appears here with its result.'}
+          {rows.length ? 'All finished rows are hidden. Use Show all to see them again.' : 'Nothing has run yet. Select a unit and issue a command to see its result here.'}
         </div>
       )}
       {!collapsed && (

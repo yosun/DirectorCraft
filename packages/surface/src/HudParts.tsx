@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
-import { Picture } from './art';
+import { Art, Picture } from './art';
 import type { Alert, AlertFeed } from './alerts';
+import type { ThemeId } from './contract';
 
 export const SELECTION_GRID_MAX = 24;
 
@@ -32,6 +33,7 @@ export function SelectionGrid(props: {
   readonly cells: readonly SelectionCell[];
   readonly max: number;
   readonly columns: number;
+  readonly theme?: ThemeId | undefined;
   readonly onPick: (id: string, shift: boolean) => void;
 }) {
   const shown = props.cells.slice(0, props.max);
@@ -51,7 +53,11 @@ export function SelectionGrid(props: {
                 aria-label={`${c.name}. Click to select only this one, Shift-click to remove it.`}
                 onClick={(e) => props.onPick(c.id, e.shiftKey)}
               >
-                <Picture src={c.icon} />
+                {props.theme ? (
+                  <span className="dc-icon" aria-hidden="true">
+                    <Art src={c.icon} label={c.name} seed={c.id} themeId={props.theme} kind="portrait" />
+                  </span>
+                ) : <Picture src={c.icon} />}
                 <span className="dc-selgrid-name">{words.main}</span>
                 {words.rest && (
                   <>

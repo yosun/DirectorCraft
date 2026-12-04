@@ -48,7 +48,8 @@ export function inspectorFields(entity: Entity, view: StateView): InspectorField
   const out: InspectorField[] = [];
   const editable = entity.createdBy ? (EDITABLE_PROPS[entity.archetype] ?? []) : [];
   const push = (key: string, value: string | null, label = LABELS[key] ?? spaced(key)) => {
-    if (value === null) return;
+    // One row per key: a fact the entity-specific part already pushed (the unit's own "health") is not pushed again from its props.
+    if (value === null || out.some((f) => f.key === key)) return;
     const edit = editable.includes(key) ? EDIT_CAPABILITY[entity.archetype] : undefined;
     out.push({ key, label, value, ...(edit ? { edit } : {}) });
   };

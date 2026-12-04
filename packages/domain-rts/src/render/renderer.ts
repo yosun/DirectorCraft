@@ -1,6 +1,7 @@
 import type { PlacementPreview, Point, Rect } from '@directorcraft/core';
 import type { Ruleset } from '../ruleset/schema';
 import { nodeUnder } from '../sim/economy';
+import { seenBuildings, type SeenBuilding } from '../sim/fog';
 import { footprintOrigin, inBounds } from '../sim/map';
 import { entityKey, parseEntityKey, type EngineEvent, type EngineState, type Entity, type Order } from '../sim/state';
 import { clampCamera, createLocalCamera, screenToWorld, tilePx, visibleTiles, worldToScreen, type CameraState, type CameraStore, type Size } from './camera';
@@ -8,9 +9,9 @@ import { createDomCanvas, type ArtImage, type ArtPack, type CanvasLike, type Cre
 import { hashString, mix, shade, toCss, type RGB } from './color';
 import type { EngineView } from './engineView';
 import { relationOf } from './engineView';
-import { FogLayer, computeFogMask, smoothMask } from './fog';
+import { FogLayer, computeFogMask, fogRim, fogShroud, smoothMask } from './fog';
 import { Interpolator } from './interp';
-import { buildPalette, descriptorBounds, paintDescriptor, placeholderArt, styleOfRuleset, unitArt, type ArtDescriptor, type ArtPalette, type ArtStyle } from './placeholderArt';
+import { buildPalette, buildingPalette, descriptorBounds, paintDescriptor, placeholderArt, styleOfRuleset, unitArt, type ArtDescriptor, type ArtPalette, type ArtStyle } from './placeholderArt';
 import { buildingDefFor, evaluatePlacement, snapFootprintOrigin, type PlacementEval } from './placement';
 import { SpatialGrid } from './spatial';
 import { SpriteCache, roleOf, slotOf, spriteSpec, type SpriteSpec } from './sprites';
@@ -79,6 +80,8 @@ interface Item {
   readonly rel: Relation;
   readonly remembered: boolean;
   readonly z: number;
+  /** Units: the ground they stand on (the unit's own x, y is its centre), a second place a click or box can land. */
+  readonly foot?: Box;
 }
 interface Box {
   readonly x: number;
@@ -92,6 +95,23 @@ const PING_MS = 900;
 const EFFECT_MS = 700;
 const MAX_EFFECTS = 48;
 const MAX_ORDER_LINES = 24;
+
+/** An entity standing for what the local player last saw of a building (the engine's seen list). Never the live one: it may have changed or be gone. */
+export function ghostEntity(b: SeenBuilding): Entity {
+  return {
+    id: b.id, kind: 'building', defId: b.d, role: b.r, faction: b.f, owner: b.o, layer: 'ground', x: b.x, y: b.y, facing: 4, radius: 0, fw: b.w, fh: b.h,
+    hp: b.hp, maxHp: b.mh, shield: 0, maxShield: 0, energy: 0, maxEnergy: 0, speed: 0, sight: 0, vis: { x: -1, y: -1, r: 0 }, orders: [], nav: null, queue: [], rally: null,
+    construction: b.cp >= 0 ? { progress: b.cp, total: 1000, builders: [] } : null,
+    cooldowns: {}, status: [], carry: null, node: null, projectile: null, corpse: null, bornTick: 0, data: {},
+  };
+}
+
+/** A resource node as drawn: it shrinks toward its foot as it is mined out (a full node is full size, an almost empty one about 60%). */
+export function depletedBox(b: Box, amount: number, max: number): Box {
+  const f = Math.max(0, Math.min(1, amount / Math.max(1, max)));
+  const k = 0.6 + 0.4 * Math.sqrt(f);
+  return { x: b.x + (b.w * (1 - k)) / 2, y: b.y + b.h * (1 - k), w: b.w * k, h: b.h * k };
+}
 
 const boxHit = (b: Box, p: Point): boolean => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h;
 const boxOverlap = (b: Box, r: Rect): boolean => b.x < r.x + r.w && b.x + b.w > r.x && b.y < r.y + r.h && b.y + b.h > r.y;
@@ -166,6 +186,8 @@ export class RtsRenderer {
   private fogLayer: FogLayer | null = null;
   private fogTick = -1;
   private fogColour = '';
+  private fogPaintedAt = 0;
+  private fogDirty = false;
   private lastFrameMs = 0;
   private readonly terrain: TerrainLayer;
   private readonly sprites = new SpriteCache();
@@ -385,7 +407,8 @@ export class RtsRenderer {
     }
     const b = this.unitBounds(spec?.role ?? e.role);
     const box = { x: foot.x + (b.x0 - 32) * k, y: foot.y - lift + (b.y0 - 54) * k, w: (b.x1 - b.x0) * k, h: (b.y1 - b.y0) * k };
-    return { e, spec, wx: pos.x, wy: pos.y, fx: foot.x, fy: foot.y, box, rel, remembered: false, z: e.kind === 'corpse' ? -1 : e.layer === 'air' ? 3 : 1 };
+    const fr = Math.max(0.5, e.radius / 1000 + 0.2) * t;
+    return { e, spec, wx: pos.x, wy: pos.y, fx: foot.x, fy: foot.y, box, rel, remembered: false, z: e.kind === 'corpse' ? -1 : e.layer === 'air' ? 3 : 1, foot: { x: foot.x - fr, y: foot.y - 0.7 * fr, w: 2 * fr, h: 1.4 * fr } };
   }
 
   private posOf(e: Entity): { x: number; y: number } {
@@ -393,24 +416,31 @@ export class RtsRenderer {
   }
 
   // ----------------------------------------------------------------------------------------------- contract
-  /** Entity under a viewport point: air above ground, units above buildings above resource nodes, then the nearer one. */
+  /**
+   * Entity under a viewport point. A unit is hit by its drawn sprite box or by the ground it stands on (a click at the unit's own x, y
+   * lands, G-RTS-181). Layers first: air above ground units above buildings above resource nodes; within a layer the one whose centre
+   * is nearest to the pointer wins.
+   */
   hitTest(point: Point): string | null {
     this.sync();
     const cam = this.camera.get();
     const w = screenToWorld(cam, this.size, point.x, point.y);
     const s = this.engine.state();
     let best: Item | null = null;
-    let bestScore = -Infinity;
+    let bestRank = -1;
+    let bestDist = Infinity;
     for (const id of (this.grid as SpatialGrid).query(w.x - 1, w.y - 1, w.x + 1, w.y + 4)) {
       const e = s.entities[id];
       if (!e) continue;
       const it = this.layout(e, cam, null, this.posOf(e));
-      if (!boxHit(it.box, point)) continue;
+      const onFoot = it.foot !== undefined && boxHit(it.foot, point);
+      if (!onFoot && !boxHit(it.box, point)) continue;
       const rank = e.kind === 'unit' ? (e.layer === 'air' ? 4 : 3) : e.kind === 'building' ? 2 : 1;
-      const score = rank * 1e6 + it.fy;
-      if (score > bestScore) {
-        bestScore = score;
+      const dist = Math.min(Math.hypot(point.x - it.fx, point.y - it.fy), Math.hypot(point.x - (it.box.x + it.box.w / 2), point.y - (it.box.y + it.box.h / 2)));
+      if (rank > bestRank || (rank === bestRank && (dist < bestDist || (dist === bestDist && e.id < (best as Item).e.id)))) {
         best = it;
+        bestRank = rank;
+        bestDist = dist;
       }
     }
     return best ? entityKey(best.e) : null;
@@ -434,7 +464,7 @@ export class RtsRenderer {
       const e = s.entities[id];
       if (!e) continue;
       const it = this.layout(e, cam, null, this.posOf(e));
-      if (!boxOverlap(it.box, rect)) continue;
+      if (!boxOverlap(it.box, rect) && !(it.foot && boxOverlap(it.foot, rect))) continue;
       if (e.kind === 'unit' && (it.rel === 'own')) ownUnits.push(e);
       else if (e.kind === 'building' && it.rel === 'own') ownBuildings.push(it);
       else others.push(it);
@@ -516,7 +546,7 @@ export class RtsRenderer {
   /**
    * Placement verdict for a VIEWPORT point (CSS px in the map box): converts it to the footprint origin tile, then judges that tile.
    * Not what the surface calls: it hands `contract.previewPlacement` a point that already went through `toWorld` and `snap`
-   * (see `previewOrigin` and `docs/rts/placement-units.md`).
+   * (see `previewOrigin` and `.crew/rts/placement-units.md`).
    */
   previewPlacement(point: Point, archetypeId: string): PlacementPreview {
     const ev = this.placementAt(archetypeId, point);
@@ -535,11 +565,28 @@ export class RtsRenderer {
   }
 
   // ------------------------------------------------------------------------------------------------------ frame
-  private paletteFor(owner: number): ArtPalette {
-    const key = `${this.style}|${owner < 0 ? 'n' : owner}`;
+  private paletteFor(owner: number, building = false): ArtPalette {
+    const key = `${this.style}|${owner < 0 ? 'n' : owner}${building ? '|b' : ''}`;
     let p = this.palettes.get(key);
-    if (!p) this.palettes.set(key, (p = buildPalette(this.tk as RtsTokens, this.style, Math.max(0, owner))));
+    if (!p) this.palettes.set(key, (p = (building ? buildingPalette : buildPalette)(this.tk as RtsTokens, this.style, Math.max(0, owner))));
     return p;
+  }
+
+  /**
+   * Paints a descriptor into `c` with a one-pixel dark outline, so a sprite stands out from any ground: the art is drawn once aside, stamped
+   * in the four directions, turned into a flat silhouette, and drawn again over it. Sprites are cached, so this runs once per sprite.
+   */
+  private paintOutlined(c: CanvasLike, d: ArtDescriptor, pal: ArtPalette, ppu: number, mirrored: boolean): void {
+    const tmp = this.createCanvas(c.width, c.height);
+    paintDescriptor(tmp.getContext('2d') as Ctx2D, d, pal, ppu, mirrored);
+    const g = c.getContext('2d') as Ctx2D;
+    const o = Math.max(1, Math.round(ppu * 0.75));
+    for (const [dx, dy] of [[-o, 0], [o, 0], [0, -o], [0, o]] as const) g.drawImage(tmp as unknown as CanvasImageSource, dx, dy);
+    g.globalCompositeOperation = 'source-in';
+    g.fillStyle = toCss(shade((this.tk as RtsTokens).bg, -0.35));
+    g.fillRect(0, 0, c.width, c.height);
+    g.globalCompositeOperation = 'source-over';
+    g.drawImage(tmp as unknown as CanvasImageSource, 0, 0);
   }
 
   private descriptor(spec: SpriteSpec, e: Entity): ArtDescriptor {
@@ -562,13 +609,14 @@ export class RtsRenderer {
       frame = 0;
     }
     const lift = e.layer === 'air' && e.kind === 'unit' ? AIR_LIFT * k : 0;
+    const box = e.kind === 'resource' && e.node ? depletedBox(it.box, e.node.amount, e.node.max) : it.box;
     if (img && slot) {
       art.pack++;
       const team = e.owner >= 0 ? teamColour(this.tk as RtsTokens, e.owner) : null;
       const src = this.recolour && team ? this.recolour(img, team) : img;
       const frames = Math.max(1, Math.round(src.width / slot.cell.w));
       const f = frame % frames;
-      if (e.fw > 0 && e.fh > 0) g.drawImage(src as unknown as CanvasImageSource, f * slot.cell.w, 0, slot.cell.w, slot.cell.h, it.box.x, it.box.y, it.box.w, it.box.h);
+      if (e.fw > 0 && e.fh > 0) g.drawImage(src as unknown as CanvasImageSource, f * slot.cell.w, 0, slot.cell.w, slot.cell.h, box.x, box.y, box.w, box.h);
       else {
         const dw = slot.cell.w * k;
         const dh = slot.cell.h * k;
@@ -590,11 +638,11 @@ export class RtsRenderer {
     const key = [this.style, spec.role, spec.pose, spec.frame, spec.stored, spec.mirrored ? 1 : 0, spec.carrying ? 1 : 0, spec.stage, e.fw, e.fh, e.owner < 0 ? 'n' : e.owner, ppu, this.tkey].join('|');
     const sprite = this.sprites.get(key, () => {
       const c = this.createCanvas(Math.ceil(d.cell.w * ppu), Math.ceil(d.cell.h * ppu));
-      paintDescriptor(c.getContext('2d') as Ctx2D, d, this.paletteFor(e.owner), ppu, spec.mirrored && d.kind === 'unit');
+      this.paintOutlined(c, d, this.paletteFor(e.owner, d.kind !== 'unit'), ppu, spec.mirrored && d.kind === 'unit');
       this.builtThisFrame++;
       return c;
     });
-    if (e.fw > 0 && e.fh > 0) g.drawImage(sprite as unknown as CanvasImageSource, it.box.x, it.box.y, it.box.w, it.box.h);
+    if (e.fw > 0 && e.fh > 0) g.drawImage(sprite as unknown as CanvasImageSource, box.x, box.y, box.w, box.h);
     else g.drawImage(sprite as unknown as CanvasImageSource, it.fx - d.anchor.x * k, it.fy - lift - d.anchor.y * k, d.cell.w * k, d.cell.h * k);
   }
 
@@ -625,7 +673,8 @@ export class RtsRenderer {
       for (let cx = Math.floor(vt.x0 / CHUNK); cx <= Math.floor(vt.x1 / CHUNK); cx++) {
         const c = this.terrain.chunk(s, rs, tk, this.tkey, cx, cy);
         const p = worldToScreen(cam, size, cx * CHUNK, cy * CHUNK);
-        g.drawImage(c as unknown as CanvasImageSource, 0, 0, CHUNK * CHUNK_TILE_PX, CHUNK * CHUNK_TILE_PX, p.x, p.y, CHUNK * t, CHUNK * t);
+        // whole pixels, one more than the chunk is wide, so the seam between two chunks never shows the background (a fractional camera left a hairline)
+        g.drawImage(c as unknown as CanvasImageSource, 0, 0, CHUNK * CHUNK_TILE_PX, CHUNK * CHUNK_TILE_PX, Math.floor(p.x), Math.floor(p.y), Math.ceil(CHUNK * t) + 1, Math.ceil(CHUNK * t) + 1);
       }
     }
 
@@ -640,7 +689,7 @@ export class RtsRenderer {
       const e = s.entities[key] as Entity;
       total++;
       const vis = this.engine.entityVisibility(e);
-      if (vis === 'hidden') {
+      if (vis === 'hidden' || (vis === 'remembered' && e.kind === 'building')) {
         culled++;
         continue;
       }
@@ -667,6 +716,18 @@ export class RtsRenderer {
       }
       items.push(it);
     }
+    // buildings the player saw earlier and cannot see now, as they were last seen (also those destroyed since)
+    for (const b of seenBuildings(s, this.engine.localPlayer())) {
+      const live = s.entities[b.id];
+      if (live && this.engine.entityVisibility(live) === 'visible' && live.x === b.x && live.y === b.y) continue;
+      const ghost = ghostEntity(b);
+      const spec = spriteSpec(ghost, ctx);
+      if (!spec) continue;
+      const it = this.layout(ghost, cam, spec, { x: b.x / 1000, y: b.y / 1000 });
+      if (it.box.x > size.w + pad || it.box.y > size.h + pad || it.box.x + it.box.w < -pad || it.box.y + it.box.h < -pad) continue;
+      total++;
+      items.push({ ...it, remembered: true });
+    }
     items.sort((a, b) => a.z - b.z || a.fy - b.fy);
 
     const dark = shade(tk.bg, -0.6);
@@ -680,6 +741,19 @@ export class RtsRenderer {
       const air = it.e.layer === 'air';
       g.moveTo(it.fx + r * (air ? 0.7 : 1), it.fy + (air ? 0.15 * t : 0));
       g.ellipse(it.fx, it.fy + (air ? 0.15 * t : 0), r * (air ? 0.7 : 1), r * 0.45 * (air ? 0.7 : 1), 0, 0, Math.PI * 2);
+    }
+    g.fill();
+    // buildings: a long soft shadow thrown to the lower right (a flat parallelogram on the ground)
+    g.beginPath();
+    for (const it of items) {
+      if (it.e.kind !== 'building' || it.remembered) continue;
+      const { x, y, w, h } = it.box;
+      const lean = Math.min(0.5 * h, 0.9 * t);
+      g.moveTo(x + 2, y + h);
+      g.lineTo(x + w, y + h);
+      g.lineTo(x + w + lean, y + h - lean * 0.55);
+      g.lineTo(x + lean * 0.7, y + h - lean * 0.55);
+      g.closePath();
     }
     g.fill();
     g.globalAlpha = 1;
@@ -704,7 +778,7 @@ export class RtsRenderer {
     const art = { pack: 0, placeholder: 0 };
     for (const it of items) {
       const e = it.e;
-      let a = 1;
+      let a = it.remembered ? 0.9 : 1;
       if (e.kind === 'corpse' && e.corpse) a = Math.max(0.05, Math.min(1, e.corpse.ticksLeft / (3 * s.ticksPerSecond)));
       if (a !== 1) g.globalAlpha = a;
       this.drawSprite(g, it, k, art);
@@ -729,8 +803,8 @@ export class RtsRenderer {
     const s = this.engine.state();
     const layer = this.fogLayer as FogLayer;
     const n = this.mapW * this.mapH;
-    const shroud = shade(tk.bg, -0.55);
-    const colour = toCss(shroud);
+    const shroud = fogShroud(tk);
+    const colour = toCss(shroud) + toCss(fogRim(tk));
     const dt = this.lastFrameMs ? Math.min(100, now - this.lastFrameMs) : 16;
     const first = this.fogTick < 0;
     if (s.tick !== this.fogTick) {
@@ -738,9 +812,13 @@ export class RtsRenderer {
       this.fogTick = s.tick;
     }
     const changed = smoothMask(this.fogCur, this.fogTarget, n, Math.max(1, Math.round((255 * dt) / 250)), reduced || first);
-    if (changed || layer.needsPaint || this.fogColour !== colour) {
-      layer.paint(this.fogCur, shroud);
+    if (changed) this.fogDirty = true;
+    // The texture is hundreds of thousands of pixels; repaint it at most about 30 times a second while it fades.
+    if (layer.needsPaint || this.fogColour !== colour || first || reduced || (this.fogDirty && now - this.fogPaintedAt >= 32)) {
+      layer.paint(this.fogCur, shroud, fogRim(tk));
       this.fogColour = colour;
+      this.fogPaintedAt = now;
+      this.fogDirty = false;
     }
     layer.draw(g, cam, this.size);
   }
@@ -755,6 +833,22 @@ export class RtsRenderer {
       g.strokeStyle = toCss(colours[i] as RGB);
       g.fillStyle = toCss(colours[i] as RGB);
       g.lineWidth = Math.max(1.5, t / 14);
+      // a fading tail behind the head
+      g.globalAlpha = 0.35;
+      g.beginPath();
+      for (const it of grp) {
+        const p = it.e.projectile;
+        if (!p) continue;
+        const len = Math.hypot(p.tx / 1000 - it.wx, p.ty / 1000 - it.wy) || 1;
+        const ux = (p.tx / 1000 - it.wx) / len;
+        const uy = (p.ty / 1000 - it.wy) / len;
+        const lift = p.splash > 0 ? Math.min(1, len / 6) * 0.5 * t : 0;
+        const near = (p.splash > 0 ? 0.12 : 0.4) * t;
+        g.moveTo(it.fx - ux * near * 3, it.fy - uy * near * 3 - lift);
+        g.lineTo(it.fx - ux * near, it.fy - uy * near - lift);
+      }
+      g.stroke();
+      g.globalAlpha = 1;
       g.beginPath();
       for (const it of grp) {
         const p = it.e.projectile;
@@ -789,13 +883,29 @@ export class RtsRenderer {
     for (const f of this.effects) {
       const p = worldToScreen(cam, this.size, f.x, f.y);
       const age = (now - f.born) / f.ttl;
+      const r = (reduced ? 0.7 : 0.3 + age) * f.radius * t;
+      // a soft disc under a bright ring, with a few sparks flung outward
+      g.globalAlpha = (1 - age) * 0.22;
+      g.fillStyle = toCss(f.colour);
+      g.beginPath();
+      g.ellipse(p.x, p.y, r, r * 0.55, 0, 0, Math.PI * 2);
+      g.fill();
       g.globalAlpha = 1 - age;
       g.strokeStyle = toCss(f.colour);
       g.lineWidth = 3;
       g.beginPath();
-      const r = (reduced ? 0.7 : 0.3 + age) * f.radius * t;
       g.ellipse(p.x, p.y, r, r * 0.55, 0, 0, Math.PI * 2);
       g.stroke();
+      if (!reduced) {
+        g.lineWidth = 2;
+        g.beginPath();
+        for (let k = 0; k < 6; k++) {
+          const a = (k / 6) * Math.PI * 2 + f.born * 0.001;
+          g.moveTo(p.x + Math.cos(a) * r * 1.05, p.y + Math.sin(a) * r * 0.58);
+          g.lineTo(p.x + Math.cos(a) * r * (1.05 + 0.25 * (1 - age)), p.y + Math.sin(a) * r * 0.58 * (1 + 0.25 * (1 - age)));
+        }
+        g.stroke();
+      }
     }
     g.globalAlpha = 1;
     // channelling ring on units that are casting
@@ -840,7 +950,7 @@ export class RtsRenderer {
       let any = false;
       g.beginPath();
       for (const it of items) {
-        if (!pick(it)) continue;
+        if (it.remembered || !pick(it)) continue;
         const { rx, ry } = this.ringFor(it, t);
         const cy = it.e.fw > 0 ? it.box.y + it.box.h / 2 : it.fy;
         g.moveTo(it.fx + rx, cy);
@@ -867,7 +977,7 @@ export class RtsRenderer {
     const energy: Box[] = [];
     for (const it of items) {
       const e = it.e;
-      if (e.kind === 'corpse' || e.kind === 'projectile') continue;
+      if (e.kind === 'corpse' || e.kind === 'projectile' || it.remembered) continue;
       const isSel = sel.has(e.id);
       const w = e.fw > 0 ? Math.min(it.box.w, 3 * t) : Math.max(0.7, Math.min(1.4, e.radius / 1000 + 0.45)) * t;
       const x = it.fx - w / 2;
@@ -951,7 +1061,7 @@ export class RtsRenderer {
     const flags: Item[] = [];
     for (const it of items) {
       const e = it.e;
-      if (!sel.has(e.id) || it.rel !== 'own') continue;
+      if (!sel.has(e.id) || it.rel !== 'own' || it.remembered) continue;
       if (e.kind === 'building') {
         if (e.rally) flags.push(it);
         continue;

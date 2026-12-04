@@ -1,10 +1,10 @@
-import { ALLOWED_MODEL_IDS, ArtStudioPanel, LABEL_AI } from '@directorcraft/addon-art';
+import { ALLOWED_MODEL_IDS, ArtStudioPanel, LABEL_AI, type DrawSource } from '@directorcraft/addon-art';
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { downloadText } from '../persist';
 import { Drawer } from './Drawer';
 import type { RtsSession } from './registry';
 import { applyArt, artPackKey, hostDbOf } from './session';
-import { createStudio, type Studio, type StudioEnv } from './artStudio';
+import { createStudio, type HostedAccess, type Studio, type StudioEnv } from './artStudio';
 
 /**
  * The Art Studio inside the host (G-RTS-93): the add-on's panel in a drawer, with the services composed once per domain.
@@ -25,7 +25,7 @@ export function browserStudioEnv(win: Window = window): StudioEnv {
 }
 
 /** The studio for one RTS domain, made on first use and kept. `env` is for tests. */
-export function studioFor(session: RtsSession, env: StudioEnv = browserStudioEnv()): Studio {
+export function studioFor(session: RtsSession, env: StudioEnv = browserStudioEnv(), hosted?: HostedAccess): Studio {
   let s = studios.get(session.id);
   if (!s) {
     s = createStudio({
@@ -35,6 +35,7 @@ export function studioFor(session: RtsSession, env: StudioEnv = browserStudioEnv
       db: hostDbOf(),
       apply: (art) => applyArt(session, art),
       packKey: artPackKey(session.id),
+      ...(hosted ? { hosted } : {}),
     });
     studios.set(session.id, s);
   }
@@ -42,8 +43,8 @@ export function studioFor(session: RtsSession, env: StudioEnv = browserStudioEnv
 }
 export const forgetStudiosForTest = (): void => studios.clear();
 
-export function ArtDrawer({ session, onClose, studio: given }: { session: RtsSession; onClose: () => void; studio?: Studio }) {
-  const studio = useMemo(() => given ?? studioFor(session), [given, session]);
+export function ArtDrawer({ session, onClose, studio: given, hosted }: { session: RtsSession; onClose: () => void; studio?: Studio; hosted?: HostedAccess }) {
+  const studio = useMemo(() => given ?? studioFor(session, undefined, hosted), [given, session, hosted]);
   const st = useSyncExternalStore(studio.subscribe, studio.getState);
   useEffect(() => {
     void studio.start();
@@ -51,7 +52,10 @@ export function ArtDrawer({ session, onClose, studio: given }: { session: RtsSes
   return (
     <Drawer title="Art Studio" onClose={onClose} testId="art-drawer">
       <p className="host-note" data-testid="art-note">
-        Draws the game's pictures with fal.ai, using your own key. Nothing is sent until you press a Generate button. Art made here is shown as "{LABEL_AI}"; until then the game draws its own placeholder shapes.
+        {st.hosted?.source === 'hosted'
+          ? "Draws the game's pictures with fal.ai through the DirectorCraft service, paid with your credit."
+          : "Draws the game's pictures with fal.ai, using your own key."}{' '}
+        Nothing is sent until you press a Generate button. Art made here is shown as "{LABEL_AI}"; until then the game draws its own placeholder shapes.
       </p>
       <p className="host-note">
         {st.packSlots > 0 ? `${st.packSlots} generated picture${st.packSlots === 1 ? ' is' : 's are'} in use in the game.` : 'No generated art is in use yet.'}{' '}
@@ -71,6 +75,7 @@ export function ArtDrawer({ session, onClose, studio: given }: { session: RtsSes
         onForgetKey={studio.forgetKey}
         onProxyChange={studio.setProxy}
         allowedModels={ALLOWED_MODEL_IDS}
+        {...(st.hosted ? { hosted: { ...st.hosted, onSourceChange: (src: DrawSource) => void studio.setSource(src), onOpenAccount: studio.openAccount } } : {})}
         modelChoices={st.modelChoices}
         onModelChange={studio.setModel}
         spendCapUsd={st.spendCapUsd}

@@ -153,6 +153,23 @@ export function syncEntityEffects(domain: string, events: readonly EngineEvent[]
         kind: 'entity.created',
         entity: { id: key, archetype: archetypeOf(ev.defId), domain, label: `${names(ev.defId)} ${ev.id}`, props: { owner: ev.owner, kind: ev.kind, defId: ev.defId }, createdBy },
       });
+    } else if (ev.type === 'custom' && ev.name === 'cargo-in') {
+      // a unit boarded a transport: it is off the map, so the thin entity goes (an unload makes it again with a `spawn`)
+      const key = `u${String(ev.data.id)}`;
+      if (!exists(key)) continue;
+      alive.delete(key);
+      gone.add(key);
+      out.push({ kind: 'entity.removed', entityId: key });
+    } else if (ev.type === 'custom' && ev.name === 'morph') {
+      // a building became its upgrade: the archetype is part of the thin entity, so it is replaced by one of the new definition
+      const key = `b${String(ev.data.id)}`;
+      const prev = view.entity(key);
+      const defId = String(ev.data.defId);
+      if (!prev || !exists(key)) continue;
+      out.push({ kind: 'entity.removed', entityId: key });
+      out.push({ kind: 'entity.created', entity: { id: key, archetype: archetypeOf(defId), domain, label: `${names(defId)} ${String(ev.data.id)}`, props: { ...(prev.props as Record<string, unknown>), defId } as never, createdBy } });
+      alive.add(key);
+      gone.delete(key);
     } else if (ev.type === 'death') {
       for (const prefix of ['u', 'b', 'r']) {
         const key = `${prefix}${ev.id}`;

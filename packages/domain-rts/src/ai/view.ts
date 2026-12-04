@@ -23,8 +23,12 @@ export interface View {
   readonly units: Entity[];
   readonly buildings: Entity[];
   readonly workers: Entity[];
-  /** Own army units: every unit that is not a worker. */
+  /** Own land and air army units: every unit that is not a worker, a ship or a transport. */
   readonly army: Entity[];
+  /** Own warships (naval layer, not transports). The fleet manager (`naval.ts`) commands them; the army manager never does. */
+  readonly ships: Entity[];
+  /** Own transports (any layer). */
+  readonly transports: Entity[];
   /** Finished town halls. */
   readonly halls: Entity[];
   /** Own buildings under construction. */
@@ -47,7 +51,7 @@ export interface View {
 }
 
 const emptyView = (tick: number, me: number): View => ({
-  tick, me, units: [], buildings: [], workers: [], army: [], halls: [], sites: [], have: new Map(), done: new Map(), unitsBy: new Map(),
+  tick, me, units: [], buildings: [], workers: [], army: [], ships: [], transports: [], halls: [], sites: [], have: new Map(), done: new Map(), unitsBy: new Map(),
   queuedWorkers: 0, queuedArmy: 0, nodes: [], seen: [], seenUnits: [], home: { x: 0, y: 0 },
 });
 
@@ -99,6 +103,8 @@ export function observe(state: EngineState, rx: RulesetIndex, ai: AiPlayer): Vie
       if (e.kind === 'unit') {
         v.units.push(e);
         if (e.role === 'worker') v.workers.push(e);
+        else if (e.role === 'transport') v.transports.push(e);
+        else if (e.layer === 'naval') v.ships.push(e);
         else v.army.push(e);
         v.unitsBy.set(e.defId, (v.unitsBy.get(e.defId) ?? 0) + 1);
       } else if (e.kind === 'building') {
@@ -113,7 +119,7 @@ export function observe(state: EngineState, rx: RulesetIndex, ai: AiPlayer): Vie
           v.unitsBy.set(q.def, (v.unitsBy.get(q.def) ?? 0) + 1);
           const d = rx.units.get(q.def);
           if (d?.role === 'worker') v.queuedWorkers++;
-          else v.queuedArmy++;
+          else if (d?.role !== 'transport' && d?.layer !== 'naval') v.queuedArmy++;
         }
       }
       continue;

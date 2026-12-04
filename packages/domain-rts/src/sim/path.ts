@@ -1,5 +1,5 @@
 import type { Layer } from '../ruleset';
-import { fdiv, octile } from './fixed';
+import { fdiv, isqrt, octile } from './fixed';
 import { hashBytes } from './hash';
 import { LAYER_INDEX, type RulesetIndex } from './rules';
 import type { Tiles } from './state';
@@ -349,6 +349,91 @@ function search(g: NavGrid, sx: number, sy: number, gx: number, gy: number): Pat
 
 const DX = [0, 1, 1, 1, 0, -1, -1, -1];
 const DY = [-1, -1, 0, 1, 1, 1, 0, -1];
+
+/** Half-width (milli-tiles) of the corridor a shortcut must keep clear: a unit may start anywhere in its tile and drift a little. */
+const CLEAR = 480;
+/** Spacing (milli-tiles) of the samples along a shortcut. Half a tile, so a blocked tile cannot sit between two samples of a corridor almost one tile wide. */
+const SAMPLE = 500;
+
+/**
+ * Checks a straight walk from the centre of tile `a` to the centre of tile `b`: every sample along it, and the points
+ * `CLEAR` to each side of it, must stand on open tiles. Returns the summed cost percent of the centre-line samples and
+ * their count, or null when the corridor is blocked. Integer only (milli-tiles), so it is deterministic.
+ */
+function lineCost(g: NavGrid, a: number, b: number): { sum: number; cells: number } | null {
+  const ax = (a % g.w) * 1000 + 500;
+  const ay = fdiv(a, g.w) * 1000 + 500;
+  const dx = (b % g.w) * 1000 + 500 - ax;
+  const dy = fdiv(b, g.w) * 1000 + 500 - ay;
+  const len = isqrt(dx * dx + dy * dy);
+  if (len === 0) return { sum: 0, cells: 1 };
+  const steps = Math.max(1, Math.ceil(len / SAMPLE));
+  const ox = Math.trunc((-dy * CLEAR) / len);
+  const oy = Math.trunc((dx * CLEAR) / len);
+  const gw = g.w;
+  const gh = g.h;
+  const pass = g.pass;
+  const open = (x: number, y: number): number => {
+    const tx = (x / 1000) | 0;
+    const ty = (y / 1000) | 0;
+    return x >= 0 && y >= 0 && tx < gw && ty < gh && pass[ty * gw + tx] ? ty * gw + tx : -1;
+  };
+  let sum = 0;
+  for (let k = 0; k <= steps; k++) {
+    const x = ax + fdiv(dx * k, steps);
+    const y = ay + fdiv(dy * k, steps);
+    const c = open(x, y);
+    if (c < 0 || open(x + ox, y + oy) < 0 || open(x - ox, y - oy) < 0) return null;
+    if (k > 0) sum += g.cost[c] as number;
+  }
+  return { sum, cells: steps };
+}
+
+/** A shortcut may cost this many percent more than the A* sub-path it replaces (A* prices a diagonal at 14, a true diagonal is 14.14). */
+const SMOOTH_SLACK_PCT = 108;
+/** Farthest look-ahead, in path tiles, for one shortcut. Bounds the cost of smoothing a long path. */
+const SMOOTH_REACH = 32;
+
+/**
+ * String-pulls an A* tile path: from each anchor, jumps to the farthest later tile that a straight line reaches over open
+ * ground without costing noticeably more than the original route. Units then walk straight lines instead of the grid's
+ * 45 degree dog-legs and stair-steps. The result is a subsequence of `tiles` (start and goal kept). Deterministic.
+ */
+export function smoothPath(g: NavGrid, tiles: Int32Array): Int32Array {
+  const n = tiles.length;
+  if (n <= 2) return tiles;
+  // prefix[k] = A* cost from tiles[0] to tiles[k]
+  const prefix = new Int32Array(n);
+  for (let k = 1; k < n; k++) {
+    const a = tiles[k - 1] as number;
+    const b = tiles[k] as number;
+    const diagonal = (a % g.w !== b % g.w) && fdiv(a, g.w) !== fdiv(b, g.w);
+    prefix[k] = (prefix[k - 1] as number) + (diagonal ? DIAG : ORTHO) * (g.cost[b] as number);
+  }
+  const out: number[] = [tiles[0] as number];
+  let i = 0;
+  while (i < n - 1) {
+    let best = i + 1;
+    const hi = Math.min(n - 1, i + SMOOTH_REACH);
+    for (let j = hi; j > i + 1; j--) {
+      const a = tiles[i] as number;
+      const b = tiles[j] as number;
+      const ddx = (b % g.w) - (a % g.w);
+      const ddy = fdiv(b, g.w) - fdiv(a, g.w);
+      const lc = lineCost(g, a, b);
+      if (!lc) continue;
+      const seg = Math.floor((isqrt(100 * (ddx * ddx + ddy * ddy)) * lc.sum) / lc.cells);
+      const orig = (prefix[j] as number) - (prefix[i] as number);
+      if (seg * 100 <= orig * SMOOTH_SLACK_PCT) {
+        best = j;
+        break;
+      }
+    }
+    out.push(tiles[best] as number);
+    i = best;
+  }
+  return Int32Array.from(out);
+}
 
 /**
  * Drops tiles that lie on a straight run (same step direction as the previous one) and returns the remaining corner tiles,

@@ -1,6 +1,7 @@
 import { Plane, Raycaster, Vector2, Vector3, type Camera } from 'three';
 import type { Point, Rect, StateView } from '@directorcraft/core';
 import { FLOOR, MARK_IDS, performerPositionAt, quantisePoint, type FilmState, type MarkId, type Pt } from '../shot';
+import { objectsOf } from '../objects/model';
 
 /** Stage point (x, y) maps to world (x, 0, y). Heights are in world units. */
 export const BODY_HEIGHT = 0.95;
@@ -54,10 +55,16 @@ export function makeStageContract(getCam: () => CameraView | null, getTime: () =
     if (!cam) return [];
     const s = getState(view);
     const t = getTime();
-    return s.performerIds.flatMap((id) => {
+    const performers = s.performerIds.flatMap((id) => {
       const at = toScreen(performerPositionAt(s, id, t), cam);
-      return at ? [{ id, at }] : [];
+      return at ? [{ id, at, object: false }] : [];
     });
+    // 3D objects are hit at their middle height. Performers win a tie (they are listed first).
+    const objects = objectsOf(view).flatMap((o) => {
+      const at = toScreen({ x: o.x, y: o.y }, cam, o.lift + Math.min(o.size, 3) / 2);
+      return at ? [{ id: o.id, at, object: true }] : [];
+    });
+    return [...performers, ...objects];
   };
   return {
     hitTest(pt: Point, view: StateView): string | null {
@@ -72,10 +79,11 @@ export function makeStageContract(getCam: () => CameraView | null, getTime: () =
       }
       return best;
     },
+    /** A box picks performers; it picks 3D objects only when no performer is inside it (so a box round the cast never grabs the set). */
     entitiesInRect(rect: Rect, view: StateView): string[] {
-      return bodies(view)
-        .filter((b) => b.at.x >= rect.x && b.at.x <= rect.x + rect.w && b.at.y >= rect.y && b.at.y <= rect.y + rect.h)
-        .map((b) => b.id);
+      const inside = bodies(view).filter((b) => b.at.x >= rect.x && b.at.x <= rect.x + rect.w && b.at.y >= rect.y && b.at.y <= rect.y + rect.h);
+      const cast = inside.filter((b) => !b.object);
+      return (cast.length ? cast : inside).map((b) => b.id);
     },
     /** A mark when the click is near one (payload unchanged), else a free floor point quantised to 0.05 and clamped (R-q). */
     pick(targetType: string, pt: Point, view: StateView): Record<string, unknown> | null {

@@ -74,11 +74,11 @@ export interface SurfaceOptions {
   readonly camera?: CameraOptions;
   readonly hud?: HudOptions;
   /**
-   * `'rts'` (default for every domain that registers options): the map fills the window, a compact top bar holds the resources, the clock and
+   * `'realtime'` (default for every domain that registers options): the map fills the window, a compact top bar holds the resources, the clock and
    * the panel toggles, a bottom band holds the minimap, the selection and the command card, and the Orders, Queue, Units and Details
    * panels open in a drawer beside the map. `'stacked'` keeps the older stacked layout (strips, side column, four-panel HUD).
    */
-  readonly layout?: 'rts' | 'stacked';
+  readonly layout?: 'realtime' | 'stacked';
   readonly alerts?: AlertOptions;
   /** Show Pause, Resume and speed buttons in the toolbar. They write `api.clock`; the host driver reads it. */
   readonly clock?: boolean | { readonly speeds?: readonly number[] };

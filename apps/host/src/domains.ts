@@ -25,9 +25,16 @@ export const DOMAINS: readonly DomainEntry[] = [
     id: 'film',
     label: 'FilmCraft',
     load: async () => {
-      const [{ registerFilm, preloadFilmAssets }, { withTimelineWidget }] = await Promise.all([import('@directorcraft/domain-film'), import('@directorcraft/widget-timeline')]);
+      const [{ registerFilm, preloadFilmAssets }, { withTimelineWidget }, { imageService }, { objectService }] = await Promise.all([
+        import('@directorcraft/domain-film'),
+        import('@directorcraft/widget-timeline'),
+        // Opt-in picture service (fal.ai add-on). A vertical that wants pictures asks for it here; it calls nothing until a draw button is pressed.
+        import('./images'),
+        // 3D objects: imports and shapes work offline; text or picture to 3D calls fal.ai only when Generate is pressed.
+        import('./objects'),
+      ]);
       preloadFilmAssets();
-      return () => withTimelineWidget(registerFilm());
+      return () => withTimelineWidget(registerFilm({ images: imageService(), objects: { service: objectService() } }));
     },
   },
   { id: 'crew', label: 'CrewCraft', load: async () => { const { registerCrew } = await import('@directorcraft/domain-crew'); return () => registerCrew(); } },
@@ -35,4 +42,6 @@ export const DOMAINS: readonly DomainEntry[] = [
   // RTS vertical: one engine package, two rulesets, one domain id each so journals stay separate (R-i). Both load the same engine chunk.
   { id: 'rts-fantasy', label: 'RealmCraft', rts: true, load: async () => (await import('@directorcraft/domain-rts')).registerRtsFantasy },
   { id: 'rts-scifi', label: 'OutpostCraft', rts: true, load: async () => (await import('@directorcraft/domain-rts')).registerRtsScifi },
+  // The worked example from docs/build-an-app.md: an app written only against the skeleton's public entries.
+  { id: 'board', label: 'IncidentCraft', load: async () => { const { registerBoard } = await import('@directorcraft/domain-board'); return () => registerBoard(); } },
 ];

@@ -7,26 +7,26 @@ const types = (core: ReturnType<typeof mkAws>['core'], type: string) => core.vie
 
 describe('two-zone VPC seed as typed edges (T-142, T-143, T-023)', () => {
   const { core } = mkAws();
-  it('Route 53 alias -> ALB gate -> listener -> target group -> EC2 units -> RDS storehouse', () => {
+  it('Route 53 alias -> ALB -> listener -> target group -> EC2 instances -> RDS database', () => {
     expect(types(core, 'alias-of')).toEqual([`${ID.alias}>${ID.alb}`]);
     expect(types(core, 'has-listener')).toEqual([`${ID.alb}>${ID.listener}`]);
     expect(types(core, 'forwards-to')).toEqual([`${ID.listener}>${ID.targetGroup}`]);
     expect(types(core, 'routes-to')).toEqual([`${ID.targetGroup}>${ID.unit1}`, `${ID.targetGroup}>${ID.unit2}`]);
     expect(types(core, 'queries')).toEqual([`${ID.unit1}>${ID.rds}`, `${ID.unit2}>${ID.rds}`]);
   });
-  it('the ASG is the barracks (fleet membership edges) and the launch template is its unit blueprint', () => {
+  it('the Auto Scaling group has fleet membership edges and a launch template', () => {
     expect(types(core, 'member-of')).toEqual([`${ID.unit1}>${ID.asg}`, `${ID.unit2}>${ID.asg}`]);
     expect(types(core, 'launched-from')).toEqual([`${ID.asg}>${ID.launchTemplate}`]);
-    expect(core.registry.archetypes.get('aws/asg')!.keywords).toContain('barracks');
+    expect(core.registry.archetypes.get('aws/asg')!.keywords).toContain('auto scaling');
   });
-  it('two zones, each with a public and a private subnet; units sit in private subnets in different zones', () => {
+  it('two zones, each with a public and a private subnet; instances sit in private subnets in different zones', () => {
     expect(core.view().entities({ archetype: ARCH.zone }).length).toBe(2);
     expect(core.view().entities({ archetype: ARCH.subnet }).length).toBe(4);
     expect(types(core, 'in-zone').length).toBe(4);
     expect(core.view().edges({ type: 'placed-in', from: ID.unit1 })[0]!.to).toBe(ID.subnetAPrivate);
     expect(core.view().edges({ type: 'placed-in', from: ID.unit2 })[0]!.to).toBe(ID.subnetBPrivate);
   });
-  it('original units have stable ids; unit weight 1, fleet maximum 4', () => {
+  it('original instances have stable ids; instance weight 1, fleet maximum 4', () => {
     expect(ORIGINAL_UNITS).toEqual([ID.unit1, ID.unit2]);
     expect(UNIT_WEIGHT).toBe(1);
     expect(FLEET_MAX).toBe(4);
@@ -64,8 +64,8 @@ describe('relationship validation (INV-005)', () => {
     expect(rel('in').from).toContain(ARCH.bucket);
   });
   it('a non-fleet entity cannot be a member, and a unit cannot be a listener target (endpoint archetypes)', () => {
-    expect(rel('member-of').from).toEqual([ARCH.unit]);
-    expect(rel('forwards-to').to).toEqual([ARCH.targetGroup]);
+    expect(rel('member-of').from).toEqual([ARCH.unit, 'AWS::EC2::Instance']);
+    expect(rel('forwards-to').to).toEqual([ARCH.targetGroup, 'AWS::ElasticLoadBalancingV2::TargetGroup']);
   });
   it('malformed membership payloads are invalid, not applied', () => {
     const { core: c } = mkAws();

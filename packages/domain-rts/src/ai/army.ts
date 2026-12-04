@@ -48,7 +48,7 @@ function setRally(m: Mind, g: { x: number; y: number }): void {
     if (m.budget <= 0) return;
     if (b.construction !== null) continue;
     const d = m.rx.buildings.get(b.defId);
-    if (!d || d.role === 'town-hall' || d.produces.length === 0) continue;
+    if (!d || d.role === 'town-hall' || d.role === 'shipyard' || d.produces.length === 0) continue;
     if (b.rally && b.rally.target === 0 && within(b.rally, g, 2)) continue;
     issue(m, { type: 'rally', building: b.id, x: g.x, y: g.y, target: 0 });
   }
@@ -56,7 +56,7 @@ function setRally(m: Mind, g: { x: number; y: number }): void {
 
 /** Units of the army that are free to be ordered by the main wave logic. */
 function freeUnits(m: Mind): Entity[] {
-  const skip = new Set<number>(m.ai.harass.ids);
+  const skip = new Set<number>([...m.ai.harass.ids, ...(m.ai.ferry?.ids ?? [])]);
   if (m.ai.scout.id > 0) skip.add(m.ai.scout.id);
   return m.view.army.filter((u) => !skip.has(u.id) && u.construction === null);
 }
@@ -115,7 +115,8 @@ function targetDone(m: Mind, t: NonNullable<Group['target']>, units: readonly En
   if (m.ai.known.length > 0) return true;
   const i = nearestGrid(m, t);
   const seen = m.ai.sweep.length > 0 && m.state.tick - (m.ai.sweep[i] ?? -1) < m.prm.interval * 2;
-  const near = units.some((u) => within(u, t, 8));
+  // within sight of the point (the smallest sight range is 4 tiles): arriving 'near' it from 8 tiles away left idle workers unseen
+  const near = units.some((u) => within(u, t, 4));
   const idle = units.length > 0 && units.every((u) => u.orders.length === 0);
   if (seen || near || idle) {
     if (m.ai.sweep.length > i) m.ai.sweep[i] = m.tick;
@@ -421,7 +422,7 @@ export function runArmy(m: Mind): void {
   runHarass(m, free, gather);
   // units idle away from the gather point and not in a squad walk back
   if (!threat) {
-    const squad = new Set([...m.ai.army.ids, ...m.ai.harass.ids]);
+    const squad = new Set([...m.ai.army.ids, ...m.ai.harass.ids, ...(m.ai.ferry?.ids ?? [])]);
     const stray = free.filter((u) => !squad.has(u.id) && u.orders.length === 0 && !within(u, gather, 10));
     if (stray.length > 0) goHome(m, stray.slice(0, 40), gather);
   }

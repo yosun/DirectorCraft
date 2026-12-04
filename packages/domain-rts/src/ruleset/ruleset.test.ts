@@ -71,7 +71,9 @@ describe.each(RULESET_IDS)('ruleset %s', (id) => {
     const r = getRuleset(id);
     for (const f of r.factions) {
       const mapped = FACTION_ROLES.flatMap((role) => ('def' in f.roles[role] ? [(f.roles[role] as { def: string }).def] : []));
-      const defined = [...r.units, ...r.buildings].filter((d) => d.faction === f.id).map((d) => d.id);
+      // a tier reached by `upgradesTo` shares the roster slot of the building it grows from
+      const tiers = new Set(r.buildings.flatMap((b) => (b.upgradesTo ? [b.upgradesTo] : [])));
+      const defined = [...r.units, ...r.buildings].filter((d) => d.faction === f.id && !tiers.has(d.id)).map((d) => d.id);
       expect(defined.sort()).toEqual(mapped.sort());
     }
   });

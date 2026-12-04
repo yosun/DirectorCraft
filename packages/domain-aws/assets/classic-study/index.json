@@ -1,0 +1,66 @@
+{
+  "ec2:instance": {
+    "w": 142,
+    "h": 160
+  },
+  "autoscaling:group": {
+    "w": 151,
+    "h": 160
+  },
+  "elb:application-load-balancer": {
+    "w": 160,
+    "h": 157
+  },
+  "elb:target-group": {
+    "w": 160,
+    "h": 140
+  },
+  "route53:alias-record": {
+    "w": 160,
+    "h": 156
+  },
+  "rds:db-instance": {
+    "w": 131,
+    "h": 160
+  },
+  "s3:bucket": {
+    "w": 150,
+    "h": 160
+  },
+  "lambda:function": {
+    "w": 134,
+    "h": 160
+  },
+  "sqs:queue": {
+    "w": 160,
+    "h": 93
+  },
+  "dynamodb:table": {
+    "w": 160,
+    "h": 155
+  },
+  "cloudfront:distribution": {
+    "w": 151,
+    "h": 160
+  },
+  "iam:role": {
+    "w": 160,
+    "h": 139
+  },
+  "route53:hosted-zone": {
+    "w": 156,
+    "h": 160
+  },
+  "ec2:security-group": {
+    "w": 160,
+    "h": 128
+  },
+  "elb:listener": {
+    "w": 160,
+    "h": 104
+  },
+  "ec2:launch-template": {
+    "w": 135,
+    "h": 160
+  }
+}

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { PLAIN_DOMAINS } from './host-domains';
 import { openDomain, readProbe, typeInto, type Domain } from './user-helpers';
 
 /**
@@ -18,8 +19,14 @@ const read = (p: string) => JSON.parse(readFileSync(resolve(root, p), 'utf8'));
 const CASES: { id: string; domain: Domain; journal: unknown[]; shortcut: string }[] = [
   { id: 'film', domain: 'FilmCraft', journal: read('packages/domain-film/src/fixtures/golden-journal-v1.json').journal, shortcut: 'move all to mark C' },
   { id: 'crew', domain: 'CrewCraft', journal: read('packages/domain-crew/src/fixtures/journal-v1.golden.json'), shortcut: 'supply documents' },
-  { id: 'aws', domain: 'AWSCraft', journal: read('packages/domain-aws/src/fixtures/journal-v1.golden.json'), shortcut: 'reinforce barracks to 3' },
+  { id: 'aws', domain: 'AWSCraft', journal: read('packages/domain-aws/src/fixtures/journal-v1.golden.json'), shortcut: 'set desired capacity of storefront-asg to 3' },
+  { id: 'board', domain: 'IncidentCraft', journal: read('packages/domain-board/src/fixtures/journal-v1.golden.json'), shortcut: 'move i3 to done' },
 ];
+
+// A domain added to the host needs a golden journal here; this fails until it has one.
+test('every non-RTS domain the host lists has a golden journal case', () => {
+  expect(PLAIN_DOMAINS.map((d) => d.id).filter((id) => !CASES.some((c) => c.id === id))).toEqual([]);
+});
 
 const seed = (page: Page, key: string, value: string) => page.addInitScript(([k, v]) => localStorage.setItem(k!, v!), [key, value]);
 type Stats = { stats(): { jobsSubmitted: number; adapterCalls: number; commandsAccepted: number } };
@@ -34,6 +41,9 @@ async function expectRestored(page: Page, id: string) {
     const rows = await readProbe<{ crewAssignments(): { state: string }[] }, { state: string }[]>(page, (p) => p.crewAssignments());
     expect(rows.length).toBeGreaterThan(0);
     expect(rows.some((r) => r.state === 'running')).toBe(false);
+  } else if (id === 'board') {
+    const b = await readProbe<{ board(): { col: Record<string, string>; paged: Record<string, boolean> } }, { col: Record<string, string>; paged: Record<string, boolean> }>(page, (p) => p.board());
+    expect(b).toEqual({ col: { i1: 'done', i2: 'done', i3: 'doing' }, paged: { i3: true } });
   } else {
     const aws = await readProbe<{ aws(): { observedDesired: number; objective: string } }, { observedDesired: number; objective: string }>(page, (p) => p.aws());
     expect(aws).toMatchObject({ observedDesired: 3, objective: '3 of 3 ready' });

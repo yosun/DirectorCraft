@@ -412,7 +412,7 @@ export function createPipeline(deps: PipelineDeps): ArtPipeline {
   }
 
   /** Call fal once (or hit the cache) and return the downloaded image bytes. Pays only on a real call. */
-  async function callModel(b: Built, req: GenerateRequest, signal: AbortSignal, ledger: Ledger): Promise<{ bytes: Uint8Array; requestId?: string | undefined; seed?: number | undefined; fromCache: boolean; costUsd: number }> {
+  async function callModel(b: Built, req: GenerateRequest, signal: AbortSignal, ledger: Ledger, redrawOf?: string): Promise<{ bytes: Uint8Array; requestId?: string | undefined; seed?: number | undefined; fromCache: boolean; costUsd: number }> {
     const hit = await store.get(b.key);
     if (hit) return { bytes: hit.bytes, requestId: hit.meta.requestId, seed: hit.meta.seed, fromCache: true, costUsd: 0 };
     const hold = ledger.hold(b.usd);
@@ -420,7 +420,7 @@ export function createPipeline(deps: PipelineDeps): ArtPipeline {
       const refUrls: string[] = [];
       for (const r of b.refs) refUrls.push(refModeOf(req, b.model) === 'data-uri' ? toDataUrl(r.bytes, sniffMime(r.bytes)) : await fal.uploadReference(r.bytes, sniffMime(r.bytes)));
       const input = b.model.build({ prompt: b.prompt, negativePrompt: b.negativePrompt, refs: refUrls, seed: b.seed, aspect: b.aspect, palette: req.style.palette.slice(0, 16).map(parseHex) });
-      const { output, requestId } = await fal.run(b.model.id, input, { signal });
+      const { output, requestId } = await fal.run(b.model.id, input, redrawOf ? { signal, redrawOf } : { signal });
       hold.commit();
       const url = imageUrlsOf(output)[0]!;
       const bytes = await fal.downloadImage(url, signal);
@@ -637,12 +637,17 @@ export function createPipeline(deps: PipelineDeps): ArtPipeline {
     });
 
     let attemptNo = 0;
+    // Request ids of the previous attempt's pictures, by part. A picture that came back but failed the automatic check is redrawn; hosted generation tells the server which one.
+    let previousIds: (string | undefined)[] = [];
     for (const modelId of sequence) {
       if (ctx.signal.aborted) return result('cancelled', 'Cancelled.');
       attemptNo++;
       emit({ type: 'slot', key: slot.key, state: 'running', attempt: attemptNo, model: modelId });
       const raws: Image[] = [];
       const rawBytes: Uint8Array[] = [];
+      const redrawOfPart = previousIds;
+      const idsThisAttempt: (string | undefined)[] = [];
+      previousIds = [];
       let attemptCost = 0;
       let fromCache = true;
       let meta: { requestId?: string | undefined; seed?: number | undefined } = {};
@@ -653,7 +658,8 @@ export function createPipeline(deps: PipelineDeps): ArtPipeline {
           const b = prepareCall(req, job, modelId, attemptNo, p, items, ctx.keyColor);
           layout = b.layout;
           usedModel = b.model.id;
-          const r = await callModel(b, req, ctx.signal, ctx.ledger);
+          const r = await callModel(b, req, ctx.signal, ctx.ledger, redrawOfPart[p]);
+          idsThisAttempt.push(r.fromCache ? undefined : r.requestId);
           attemptCost += r.costUsd;
           fromCache &&= r.fromCache;
           meta = { requestId: r.requestId, seed: r.seed };
@@ -676,6 +682,7 @@ export function createPipeline(deps: PipelineDeps): ArtPipeline {
         continue;
       }
 
+      previousIds = idsThisAttempt;
       const rawHash = bytesHash(rawBytes[0]!);
       let processed = processRaw(job, raws, layout, ctx, false, baseFrames);
       const keyFail = processed.check.reasons.some((r) => r.code === 'background-leak' || r.code === 'soft-edges');

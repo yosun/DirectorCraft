@@ -11,6 +11,7 @@ import {
   readProbe,
   rtsProbe,
   rtsStatus,
+  rtsStorage,
   selectionOf,
   setSpeedByClick,
   startLayout,
@@ -21,7 +22,7 @@ import {
 
 /**
  * Performance of the RTS vertical (production-bar X11, quality check 14), both rulesets. Real input; numbers go to
- * `docs/evidence/perf-rts-<dev|prod>.json`. Run alone: `PERF=1 PROD=1 playwright test -c playwright.config.ts perf-rts` (pnpm e2e:perf:prod
+ * `.crew/evidence/perf-rts-<dev|prod>.json`. Run alone: `PERF=1 PROD=1 playwright test -c playwright.config.ts perf-rts` (pnpm e2e:perf:prod
  * runs perf.spec.ts and this file); the main suite ignores both files, because timings mean nothing under parallel load.
  *
  *   - first interaction: from the start of navigation, cold context, to the first click that selects a unit (setup dialog, Start skirmish and
@@ -40,7 +41,7 @@ const PROD = process.env.PROD === '1';
 const FIRST_INTERACTION_MS = 2500;
 const JOURNAL_MS = 1000;
 const RUNS = Number(process.env.PERF_RUNS ?? 5);
-const file = resolve(import.meta.dirname, `../docs/evidence/perf-rts-${PROD ? 'prod' : 'dev'}.json`);
+const file = resolve(import.meta.dirname, `../.crew/evidence/perf-rts-${PROD ? 'prod' : 'dev'}.json`);
 function record(key: string, value: unknown) {
   mkdirSync(resolve(file, '..'), { recursive: true });
   const prev = existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>) : {};
@@ -55,7 +56,7 @@ for (const label of RULESETS) {
     test.setTimeout(240_000);
     const times: number[] = [];
     for (let i = 0; i < RUNS; i++) {
-      const context = await browser.newContext({ storageState: { cookies: [], origins: [{ origin: new URL(test.info().project.use.baseURL!).origin, localStorage: [{ name: 'dc:help-seen', value: '1' }] }] } });
+      const context = await browser.newContext({ storageState: rtsStorage() });
       const page = await context.newPage();
       await page.setViewportSize({ width: 1280, height: 720 });
       const t0 = Date.now();
@@ -137,7 +138,7 @@ for (const label of RULESETS) {
     // a short journal for comparison, in the same page: Reset, a new game, one order, reload
     const { jobsSubmitted, adapterCalls } = await readProbe<any, { jobsSubmitted: number; adapterCalls: number }>(page, (p) => p.stats());
     expect({ jobsSubmitted, adapterCalls }, 'replaying the journal submits nothing and calls no adapter').toEqual({ jobsSubmitted: 0, adapterCalls: 0 });
-    const ctx2 = await page.context().browser()!.newContext({ storageState: { cookies: [], origins: [{ origin: new URL(page.url()).origin, localStorage: [{ name: 'dc:help-seen', value: '1' }] }] } });
+    const ctx2 = await page.context().browser()!.newContext({ storageState: rtsStorage() });
     const small = await ctx2.newPage();
     await openRts(small, label);
     await startSkirmish(small, { computers: '0' });
@@ -222,7 +223,7 @@ for (const label of RULESETS) {
     await startSkirmish(page, { computers: '0' });
     const few = await frameProfile(page, 12);
     // then 300 workers through the widened start parameters
-    const ctx = await page.context().browser()!.newContext({ storageState: { cookies: [], origins: [{ origin: new URL(page.url()).origin, localStorage: [{ name: 'dc:help-seen', value: '1' }] }] } });
+    const ctx = await page.context().browser()!.newContext({ storageState: rtsStorage() });
     const big = await ctx.newPage();
     await allowManyWorkers(big, 300);
     await openRts(big, label);
@@ -243,7 +244,7 @@ for (const label of RULESETS) {
     const plain = await chromium.launch({ args: [] });
     let defaultRaster: Awaited<ReturnType<typeof frameProfile>>;
     try {
-      const c2 = await plain.newContext({ viewport: { width: 1280, height: 720 }, storageState: { cookies: [], origins: [{ origin: new URL(page.url()).origin, localStorage: [{ name: 'dc:help-seen', value: '1' }] }] } });
+      const c2 = await plain.newContext({ viewport: { width: 1280, height: 720 }, storageState: rtsStorage() });
       const p2 = await c2.newPage();
       await allowManyWorkers(p2, 300);
       await openRts(p2, label);

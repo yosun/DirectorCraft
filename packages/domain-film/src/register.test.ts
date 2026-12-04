@@ -9,7 +9,7 @@ describe('registerFilm (composed registration)', () => {
   it('registers stage renderer, timeline widget data, transport panel, shortcut and read-only probes', () => {
     expect(reg.domain).toBe('film');
     expect(reg.renderers?.map((r) => r.id)).toEqual(['film-stage']);
-    expect(reg.widgets?.map((w) => [w.id, w.slot, w.provider?.id])).toEqual([['timeline', 'timeline', 'film-shot']]);
+    expect(reg.widgets?.map((w) => [w.id, w.slot, w.provider?.id])).toEqual([['timeline', 'timeline', 'film-shot'], ['caster', 'caster', undefined], ['objects', 'objects', undefined]]);
     const kinds = (reg.resources ?? []).map((r) => r.id);
     expect(kinds).toEqual(expect.arrayContaining(['panel:film-transport', 'shortcut:film-move', 'probe:shotPositionAt', 'probe:shotCues', 'probe:stageRendered', 'probe:stageReady', 'probe:filmPlayer']));
   });

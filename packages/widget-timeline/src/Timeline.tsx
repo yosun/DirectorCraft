@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, useSyncExternalStore } from 'react';
 import type { TimelineTrack } from '@directorcraft/core';
 import type { SurfaceWidgetProps } from '@directorcraft/surface';
 
@@ -22,6 +22,42 @@ export interface DeletableTimedContent {
   deleteKeyframe?(args: { trackId: string; keyframeId: string }): Parameters<SurfaceWidgetProps['api']['dispatch']>[0];
 }
 
+/**
+ * Optional extension: a long-running export the domain offers from the timeline (for Film, "Export movie"). The widget knows
+ * nothing about what is exported; it shows a button, its progress and a note, and calls start or cancel.
+ */
+export interface TimedContentExport {
+  readonly label: string;
+  subscribe(listener: () => void): () => void;
+  /** An immutable snapshot: a new object whenever anything in it changes. */
+  state(): { readonly running: boolean; readonly done: number; readonly total: number; readonly note: string; readonly disabledReason?: string };
+  start(): void;
+  cancel(): void;
+}
+/**
+ * Optional extensions for adding keyframes. `addKeyframe` returns the command that puts a keyframe on the given tracks at a time
+ * (double-click a track, or the "Add keyframe" button). `autoKey` is a domain's "auto keyframe" switch: the widget shows a
+ * checkbox for it (the domain decides what it does).
+ */
+export interface KeyframeAddableTimedContent {
+  addKeyframe?(view: SurfaceWidgetProps['api']['view'], args: { trackIds: readonly string[]; time: number }): Parameters<SurfaceWidgetProps['api']['dispatch']>[0];
+  readonly autoKey?: {
+    readonly label: string;
+    readonly hint: string;
+    subscribe(listener: () => void): () => void;
+    state(): { readonly enabled: boolean };
+    set(enabled: boolean): void;
+  };
+}
+export interface ExportableTimedContent {
+  readonly export?: TimedContentExport;
+}
+const NO_AUTO_KEY = { enabled: false } as const;
+const NO_EXPORT_STATE = { running: false, done: 0, total: 1, note: '' } as const;
+const noSubscribe = () => () => {};
+const noState = () => NO_EXPORT_STATE;
+const noAutoKey = () => NO_AUTO_KEY;
+
 interface Drag {
   readonly trackId: string;
   readonly cueId: string;
@@ -38,6 +74,11 @@ export function Timeline({ api, provider }: SurfaceWidgetProps) {
   const area = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const exporter = (provider as ExportableTimedContent | undefined)?.export;
+  const exp = useSyncExternalStore(exporter?.subscribe ?? noSubscribe, exporter?.state ?? noState);
+  const keys = provider as (KeyframeAddableTimedContent & typeof provider) | undefined;
+  const autoKey = keys?.autoKey;
+  const autoKeyOn = useSyncExternalStore(autoKey?.subscribe ?? noSubscribe, autoKey?.state ?? noAutoKey).enabled;
   if (!provider) return <div data-testid="timeline" style={css.panel}>No timed content for this domain.</div>;
 
   const duration = provider.duration(api.view);
@@ -59,6 +100,16 @@ export function Timeline({ api, provider }: SurfaceWidgetProps) {
     const r = api.dispatch(provider.retime({ trackId, keyframeId: cueId, time: round2(time) }), 'widget');
     setNotice(r.ok ? null : r.rejection.reason);
   };
+
+  /** Adds a keyframe on these tracks at `time` where the performers already are, so the path does not change until it is dragged. */
+  const addKeyframe = (trackIds: readonly string[], time: number) => {
+    const make = keys?.addKeyframe;
+    if (!make) return;
+    if (!trackIds.length) return setNotice('Select a performer first (click a name here, or a performer on the stage).');
+    const r = api.dispatch(make.call(provider, api.view, { trackIds, time: round2(time) }), 'widget');
+    setNotice(r.ok ? null : r.rejection.reason);
+  };
+  const selectedTrackIds = tracks.filter((t) => t.entityId && api.selection.includes(t.entityId)).map((t) => t.id);
 
   const scrubDown = (e: React.PointerEvent) => {
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -118,9 +169,44 @@ export function Timeline({ api, provider }: SurfaceWidgetProps) {
             style={{ width: 64, background: 'var(--dc-bg)', color: 'var(--dc-text)', border: '1px solid var(--dc-panel-edge)' }}
           />
         </label>
+        {keys?.addKeyframe && (
+          <button
+            type="button"
+            data-testid="add-keyframe"
+            style={css.btn}
+            title="Add a keyframe at the playhead for the selected performers, where they are now. You can also double-click a track."
+            onClick={() => addKeyframe(selectedTrackIds, api.playhead)}
+          >
+            Add keyframe
+          </button>
+        )}
+        {autoKey && (
+          <label style={{ display: 'flex', gap: 4, alignItems: 'center' }} title={autoKey.hint}>
+            <input type="checkbox" data-testid="auto-keyframe" checked={autoKeyOn} onChange={(e) => autoKey.set(e.target.checked)} />
+            {autoKey.label}
+          </label>
+        )}
+        {exporter && (
+          <button
+            type="button"
+            data-testid="timeline-export"
+            aria-label={exp.running ? 'Cancel the export' : exporter.label}
+            title={exp.running ? 'Cancel the export' : exp.disabledReason ?? exporter.label}
+            disabled={!exp.running && !!exp.disabledReason}
+            style={{ ...css.btn, opacity: !exp.running && exp.disabledReason ? 0.5 : 1 }}
+            onClick={() => (exp.running ? exporter.cancel() : exporter.start())}
+          >
+            {exp.running ? `Cancel (${Math.round((exp.done / Math.max(1, exp.total)) * 100)}%)` : exporter.label}
+          </button>
+        )}
         <span data-testid="timeline-notice" role="status" style={{ color: 'var(--dc-bad)', flex: 1 }}>
           {notice}
         </span>
+        {exporter && (exp.note || exp.disabledReason) && (
+          <span data-testid="timeline-export-note" role="status" style={{ color: 'var(--dc-text-dim)' }}>
+            {exp.note || exp.disabledReason}
+          </span>
+        )}
       </div>
 
       <div style={{ display: 'flex' }}>
@@ -164,6 +250,12 @@ export function Timeline({ api, provider }: SurfaceWidgetProps) {
               data-testid={`track-${t.id}`}
               onPointerDown={scrubDown}
               onPointerMove={scrubMove}
+              onDoubleClick={(e) => {
+                if ((e.target as HTMLElement).closest('[data-testid="keyframe"]')) return;
+                if (t.entityId) api.select([t.entityId]);
+                addKeyframe([t.id], timeAt(e.clientX));
+              }}
+              title={keys?.addKeyframe ? 'Double-click to add a keyframe here' : undefined}
               style={{ position: 'relative', height: 22, borderBottom: '1px solid var(--dc-panel-edge)', touchAction: 'none' }}
             >
               {t.clips.map((c) => (

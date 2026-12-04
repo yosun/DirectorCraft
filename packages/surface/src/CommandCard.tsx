@@ -24,6 +24,8 @@ const timeText = (ticks: number, perSecond: number | undefined) => (perSecond ? 
  * and the reason on screen when a command is off. A button that is off stays focusable (aria-disabled) so its reason can be reached.
  * Icons are decoration; every button has a text name.
  */
+const SUPPORT_NAME = { implemented: 'Implemented', simulated: 'Simulated', 'read-only': 'Read-only', unsupported: 'Unsupported' } as const;
+
 export function CommandCard(p: CommandCardProps) {
   const { model } = p;
   const base = useId();
@@ -100,7 +102,7 @@ export function CommandCard(p: CommandCardProps) {
                   {c.cost.length > 0 && <span className="dc-cc-cost" aria-hidden="true">{c.cost.map(costText).join(', ')}</span>}
                 </button>
                 <span id={`${tipId}-sr`} className="dc-sr-only">
-                  {[chord ? `Key ${chord}.` : '', c.cost.length ? `Costs ${c.cost.map(costText).join(', ')}.` : '', c.tooltip ?? '', c.irreversible ?? '', off ? `Not available: ${c.reason}` : ''].filter(Boolean).join(' ')}
+                  {[chord ? `Key ${chord}.` : '', c.cost.length ? `Costs ${c.cost.map(costText).join(', ')}.` : '', c.tooltip ?? '', c.support ? `${SUPPORT_NAME[c.support.level]}: ${c.support.text}` : '', c.irreversible ?? '', off ? `Not available: ${c.reason}` : ''].filter(Boolean).join(' ')}
                 </span>
                 {tip === c.id && (
                   <div role="tooltip" className="dc-panel dc-cc-tip" data-testid={`cc-tip-${c.id}`} style={tipAt}>
@@ -124,6 +126,11 @@ export function CommandCard(p: CommandCardProps) {
                           </li>
                         ))}
                       </ul>
+                    )}
+                    {c.support && (
+                      <p className="dc-cc-support" data-support={c.support.level}>
+                        <b>{SUPPORT_NAME[c.support.level]}:</b> {c.support.text}
+                      </p>
                     )}
                     {c.irreversible && <p className="dc-cc-warn">{c.irreversible}</p>}
                     {off && <p className="dc-cc-why">Not available: {c.reason}</p>}

@@ -15,7 +15,8 @@ const host = 'pnpm --filter @directorcraft/host';
 export default defineConfig({
   testDir: './e2e',
   testMatch: PERF ? '**/perf*.spec.ts' : '**/*.spec.ts',
-  testIgnore: PERF ? undefined : '**/perf*.spec.ts',
+  // task-account.spec.ts needs Clerk, the Stripe CLI and a platform server: it runs only through e2e/task-account.playwright.config.ts
+  testIgnore: PERF ? ['**/task-account.spec.ts'] : ['**/perf*.spec.ts', '**/task-account.spec.ts'],
   outputDir: PROD ? '.tmp/playwright-results-prod' : '.tmp/playwright-results',
   reporter: [['list']],
   timeout: 90_000,
@@ -25,7 +26,9 @@ export default defineConfig({
     // task-crew.spec.ts copies the report to the clipboard and reads it back
     permissions: ['clipboard-read', 'clipboard-write'],
     // The first-run help panel is dismissed for the suite; e2e/help.spec.ts clears this to test the first run.
-    storageState: { cookies: [], origins: [{ origin: new URL(baseURL).origin, localStorage: [{ name: 'dc:help-seen', value: '1' }] }] },
+    // `dc:rts-view`='2d': new users get the 3D RTS view, but the RTS specs aim with the 2D pixel maths of `worldPx` (32 px per tile), so the suite
+    // runs the 2D renderer. e2e/rts-3d.spec.ts, perf-rts-3d.spec.ts and a11y-rts-3d.spec.ts clear it to test the default 3D mode.
+    storageState: { cookies: [], origins: [{ origin: new URL(baseURL).origin, localStorage: [{ name: 'dc:help-seen', value: '1' }, { name: 'dc:rts-view', value: '2d' }] }] },
     // WebGL in headless Chromium for R3F
     launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] },
   },

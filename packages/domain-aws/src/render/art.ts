@@ -1,9 +1,16 @@
 /**
- * ORIGINAL placeholder art (see assets/LICENSE-NOTE.md): isometric bodies drawn with Canvas2D primitives.
- * No AWS icon is reproduced. Service names are plain text. Swap path: manifest.ts.
+ * Bodies of the world. Four ways to draw a resource, chosen by its registry row (see assets.ts):
+ *   sprite / boundary emblem   a local study cutout or a historical icon on a ground pad;
+ *   plate                      a small flat labelled plate in the 2014 plate style, text only when labels are on. A type with no artwork
+ *                              yet is a plate carrying its service short name: a clearly marked placeholder;
+ *   neutral block              a family-coloured fallback carrying the service short name.
+ * Nothing here is fictional: every body is an AWS resource, a boundary, a plate or a labelled placeholder. See assets/LICENSE-NOTE.md.
  */
+import { FAMILIES, assetById } from '../assets/registry';
+import type { AssetSpec } from './assets';
 import { shade } from './color';
-import type { Health, Kind } from './scene';
+import { assetPack } from './pack';
+import { drawAssetSprite, drawPlateMachine, drawSpinner, spriteBox, type SpriteState } from './sprites';
 
 export type Ctx = CanvasRenderingContext2D;
 interface P {
@@ -12,55 +19,57 @@ interface P {
 }
 
 export interface BodyState {
-  /** ms clock for idle animation. */
+  /** ms clock for idle animation (frozen when the person prefers reduced motion). */
   readonly t: number;
-  readonly health: Health;
+  readonly look: SpriteState;
   readonly alpha: number;
-  /** 0..1 deploy progress (1 = done). */
-  readonly deploy: number;
-  readonly label: string;
+  /** 0..1: how much of the body is built (construction reveal, bottom-up). 1 = done. */
+  readonly reveal: number;
+  /** Outline colours while selected / hovered (the sprite draws its own outline). */
+  readonly selected?: string | null;
+  readonly hovered?: string | null;
+  /** An operation runs on it: a spinner ring on the pad. */
+  readonly busy: boolean;
+  readonly invoked?: boolean;
+  readonly industrialVariant?: string;
+  /** Text on a plate (":443", "t3.micro"). Drawn only when `labels` is on. */
+  readonly plateText?: string;
+  readonly labels: boolean;
 }
 
-/** Pixel rect (unscaled, relative to the ground anchor) a body occupies: used for hit-testing and DOM markers. */
-export const BODY_BOX: Record<Kind, { l: number; t: number; r: number; b: number }> = {
-  ec2: { l: -26, t: -48, r: 26, b: 14 },
-  alb: { l: -62, t: -92, r: 62, b: 24 },
-  route53: { l: -34, t: -96, r: 34, b: 22 },
-  listener: { l: -16, t: -56, r: 20, b: 12 },
-  'target-group': { l: -44, t: -52, r: 44, b: 20 },
-  asg: { l: -52, t: -92, r: 54, b: 28 },
-  'launch-template': { l: -40, t: -48, r: 40, b: 22 },
-  rds: { l: -56, t: -80, r: 56, b: 30 },
-  s3: { l: -28, t: -62, r: 28, b: 22 },
-  region: { l: -30, t: -110, r: 54, b: 20 },
-  generic: { l: -20, t: -30, r: 20, b: 10 },
-};
-/** Selection ring radii (px, unscaled). */
-export const RING: Record<Kind, { rx: number; ry: number }> = {
-  ec2: { rx: 30, ry: 15 },
-  alb: { rx: 66, ry: 33 },
-  route53: { rx: 38, ry: 19 },
-  listener: { rx: 22, ry: 11 },
-  'target-group': { rx: 50, ry: 25 },
-  asg: { rx: 58, ry: 29 },
-  'launch-template': { rx: 44, ry: 22 },
-  rds: { rx: 60, ry: 30 },
-  s3: { rx: 32, ry: 16 },
-  region: { rx: 30, ry: 15 },
-  generic: { rx: 24, ry: 12 },
-};
+export interface Box {
+  readonly l: number;
+  readonly t: number;
+  readonly r: number;
+  readonly b: number;
+}
+export interface Ring {
+  readonly rx: number;
+  readonly ry: number;
+}
+export interface Metrics {
+  readonly box: Box;
+  readonly ring: Ring;
+}
 
-// ---------------------------------------------------------------- colour helpers
-const PAL = {
-  compute: '#e8791e',
-  network: '#8c4fff',
-  database: '#3b5bd6',
-  storage: '#4f9a2a',
-  steel: '#6b7684',
-  dark: '#252b33',
-  glow: '#fff3b0',
-};
-const LAMP: Record<Health, string> = { healthy: '#4ade80', warming: '#fbbf24', unhealthy: '#f87171', unknown: '#94a3b8' };
+const NEUTRAL: Metrics = { box: { l: -26, t: -50, r: 26, b: 16 }, ring: { rx: 30, ry: 15 } };
+const PLATE: Metrics = { box: { l: -26, t: -20, r: 26, b: 12 }, ring: { rx: 28, ry: 14 } };
+
+const metrics = new Map<string, Metrics>();
+/** Pixel rect (unscaled, relative to the ground anchor) a body occupies, and its selection ring: used for hit-testing, DOM markers and outlines. Follows the art that is drawn. */
+export function bodyMetrics(spec: AssetSpec): Metrics {
+  const key = `${spec.cfnType}|${assetPack.get()}`;
+  let m = metrics.get(key);
+  if (!m) {
+    const asset = spec.assetId ? assetById(spec.assetId) : undefined;
+    const b = asset ? spriteBox(asset) : undefined;
+    m = spec.rep === 'plate' ? PLATE : asset && b ? { box: { l: -b.w / 2 - 4, t: -b.h - 6, r: b.w / 2 + 4, b: 18 }, ring: { rx: 31 * asset.ground.tiles + 4, ry: 15.5 * asset.ground.tiles + 2 } } : NEUTRAL;
+    metrics.set(key, m);
+  }
+  return m;
+}
+/** Forget measured sprite boxes (the pack changed). */
+export const resetMetrics = (): void => metrics.clear();
 
 // ---------------------------------------------------------------- primitives
 const EX = { x: 32, y: 16 };
@@ -90,36 +99,6 @@ function box(ctx: Ctx, c: P, s: number, da: number, db: number, A: number, B: nu
   poly(ctx, [pt(c, s, a0, b0, z1), pt(c, s, a1, b0, z1), pt(c, s, a1, b1, z1), pt(c, s, a0, b1, z1)], topColor ?? shade(color, 1.12));
 }
 
-function cyl(ctx: Ctx, c: P, s: number, da: number, db: number, r: number, h: number, z0: number, color: string, rTop = r) {
-  const [bx, by] = pt(c, s, da, db, z0);
-  const [tx, ty] = pt(c, s, da, db, z0 + h);
-  const rx = r * 44 * s;
-  const ry = r * 22 * s;
-  const rtx = rTop * 44 * s;
-  const rty = rTop * 22 * s;
-  const g = ctx.createLinearGradient(bx - rx, 0, bx + rx, 0);
-  g.addColorStop(0, shade(color, 0.95));
-  g.addColorStop(0.55, shade(color, 0.72));
-  g.addColorStop(1, shade(color, 0.5));
-  ctx.beginPath();
-  ctx.moveTo(bx - rx, by);
-  ctx.lineTo(tx - rtx, ty);
-  ctx.ellipse(tx, ty, rtx, rty, 0, Math.PI, 0, true);
-  ctx.lineTo(bx + rx, by);
-  ctx.ellipse(bx, by, rx, ry, 0, 0, Math.PI, false);
-  ctx.closePath();
-  ctx.fillStyle = g;
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(0,0,0,.5)';
-  ctx.lineWidth = 1;
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.ellipse(tx, ty, rtx, rty, 0, 0, Math.PI * 2);
-  ctx.fillStyle = shade(color, 1.18);
-  ctx.fill();
-  ctx.stroke();
-}
-
 function shadow(ctx: Ctx, c: P, s: number, rx: number, ry: number) {
   ctx.beginPath();
   ctx.ellipse(c.x, c.y + 2 * s, rx * s, ry * s, 0, 0, Math.PI * 2);
@@ -127,11 +106,11 @@ function shadow(ctx: Ctx, c: P, s: number, rx: number, ry: number) {
   ctx.fill();
 }
 
-/** Text lying on the right-hand (+a) or left-hand (+b) face of a box: skewed so it follows the face. */
-function faceText(ctx: Ctx, text: string, x: number, y: number, side: 'right' | 'left', size: number, color = '#fff') {
+/** Text lying on the left-hand (+b) face of a box: skewed so it follows the face. */
+function faceText(ctx: Ctx, text: string, x: number, y: number, size: number, color = '#fff') {
   ctx.save();
   ctx.translate(x, y);
-  ctx.transform(1, side === 'right' ? -0.5 : 0.5, 0, 1, 0, 0);
+  ctx.transform(1, 0.5, 0, 1, 0, 0);
   ctx.font = `bold ${size}px "Trebuchet MS", Verdana, sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -170,287 +149,168 @@ export function groundLabel(ctx: Ctx, text: string, x: number, y: number, s: num
   return { x: x - w / 2, y, w, h: size + 2 };
 }
 
-// ---------------------------------------------------------------- bodies
-type Painter = (ctx: Ctx, c: P, s: number, st: BodyState) => void;
+// ---------------------------------------------------------------- state colours (service-status hues, see check-colors exceptions)
+const STATUS = { degraded: '#d9534f', stopped: '#8a96a3', updating: '#ffd166' };
 
-const ec2: Painter = (ctx, c, s, st) => {
-  shadow(ctx, c, s, 24, 11);
-  // tracks
-  box(ctx, c, s, 0, -0.34, 0.9, 0.2, 7, 0, PAL.dark);
-  box(ctx, c, s, 0, 0.34, 0.9, 0.2, 7, 0, PAL.dark);
-  // hull
-  const lift = Math.max(0, 1 - st.deploy) * 10; // unit "drops in" while deploying
-  box(ctx, c, s, 0, 0, 0.85, 0.62, 13, 6 + lift, PAL.compute);
-  // armour plate + label
-  const [fx, fy] = pt(c, s, 0.425, 0, 12 + lift);
-  faceText(ctx, 'EC2', fx, fy, 'right', 9 * s);
-  // turret
-  box(ctx, c, s, -0.08, 0, 0.38, 0.38, 7, 19 + lift, PAL.steel);
-  // lamp (health)
-  const blink = st.health === 'warming' ? 0.55 + 0.45 * Math.sin(st.t / 140) : 1;
-  const [lx, ly] = pt(c, s, -0.08, 0, 28 + lift);
-  ctx.beginPath();
-  ctx.arc(lx, ly, 3.2 * s, 0, Math.PI * 2);
-  ctx.fillStyle = LAMP[st.health];
-  ctx.globalAlpha *= blink;
-  ctx.fill();
-  ctx.globalAlpha /= blink;
-  // radar dish
-  const [ax, ay] = pt(c, s, -0.28, -0.1, 26 + lift);
-  ctx.beginPath();
-  ctx.moveTo(ax, ay);
-  ctx.lineTo(ax, ay - 8 * s);
-  ctx.strokeStyle = '#cbd5e1';
-  ctx.lineWidth = 1.2 * s;
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.ellipse(ax, ay - 8 * s, 5 * s * Math.abs(Math.cos(st.t / 400)) + 1, 2 * s, 0, 0, Math.PI * 2);
-  ctx.fillStyle = '#e2e8f0';
-  ctx.fill();
+/** Family colour of a body, shifted by what state it is in. */
+function bodyColor(spec: AssetSpec, look: SpriteState, t: number): string {
+  const base = FAMILIES[spec.family]?.color ?? '#9aa5b1';
+  if (look === 'degraded') return mix(base, STATUS.degraded, 0.55 + 0.25 * Math.sin(t / 220));
+  if (look === 'stopped') return mix(base, STATUS.stopped, 0.8);
+  if (look === 'deleting') return mix(base, STATUS.degraded, 0.35);
+  return base;
+}
+const mix = (a: string, b: string, k: number): string => {
+  const pa = hex(a);
+  const pb = hex(b);
+  const m = (i: number) => Math.round(pa[i]! + (pb[i]! - pa[i]!) * k);
+  return `rgb(${m(0)},${m(1)},${m(2)})`;
+};
+const hex = (c: string): [number, number, number] => {
+  const m = /^#([0-9a-f]{6})$/i.exec(c);
+  if (!m) return [154, 165, 177];
+  const n = parseInt(m[1]!, 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 };
 
-const alb: Painter = (ctx, c, s, st) => {
-  shadow(ctx, c, s, 60, 26);
-  box(ctx, c, s, 0, -0.95, 0.45, 0.45, 50, 0, PAL.network);
-  box(ctx, c, s, 0, 0.95, 0.45, 0.45, 50, 0, PAL.network);
-  // battlements
-  for (const sb of [-0.95, 0.95]) {
-    box(ctx, c, s, 0, sb, 0.55, 0.55, 5, 50, shade(PAL.network, 0.9));
-  }
-  // lintel with banner
-  box(ctx, c, s, 0, 0, 0.34, 1.9, 12, 34, shade(PAL.network, 1.1));
-  const [fx, fy] = pt(c, s, 0.17, 0, 40);
-  faceText(ctx, 'ALB', fx, fy, 'right', 10 * s);
-  // portcullis glow
-  const [gx, gy] = pt(c, s, 0.18, 0, 14);
+/** Run `paint` clipped to the built part of the body (bottom-up reveal) and mark the construction front with a scan line. */
+function withReveal(ctx: Ctx, m: Metrics, c: P, s: number, st: BodyState, paint: () => void) {
+  if (st.look !== 'provisioning' || st.reveal >= 1) return paint();
+  const top = c.y + m.box.t * s;
+  const height = (m.box.b - m.box.t) * s;
+  const cut = top + height * (1 - st.reveal);
   ctx.save();
-  ctx.transform(1, -0.5, 0, 1, gx, gy);
-  ctx.fillStyle = `rgba(255,230,150,${0.25 + 0.1 * Math.sin(st.t / 300)})`;
-  ctx.fillRect(-28 * s, -14 * s, 56 * s, 28 * s);
+  ctx.globalAlpha *= 0.28;
+  paint(); // the unbuilt part is a ghost
   ctx.restore();
-  // flame lamps
-  for (const sb of [-0.95, 0.95]) {
-    const [lx, ly] = pt(c, s, 0.1, sb, 58);
-    ctx.beginPath();
-    ctx.arc(lx, ly - 4 * s, (2.6 + Math.sin(st.t / 120 + sb)) * s, 0, Math.PI * 2);
-    ctx.fillStyle = '#fbbf24';
-    ctx.fill();
-  }
-};
-
-const route53: Painter = (ctx, c, s, st) => {
-  shadow(ctx, c, s, 32, 15);
-  box(ctx, c, s, 0, 0, 0.9, 0.9, 10, 0, PAL.steel);
-  box(ctx, c, s, 0, 0, 0.6, 0.6, 30, 10, PAL.network);
-  box(ctx, c, s, 0, 0, 0.36, 0.36, 22, 40, shade(PAL.network, 1.15));
-  const [fx, fy] = pt(c, s, 0.3, 0, 26);
-  faceText(ctx, '53', fx, fy, 'right', 11 * s);
-  // satellite dish
-  const [dx, dy] = pt(c, s, 0, 0, 66);
-  ctx.beginPath();
-  ctx.moveTo(dx, dy);
-  ctx.lineTo(dx, dy - 8 * s);
-  ctx.strokeStyle = '#cbd5e1';
-  ctx.lineWidth = 1.5 * s;
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.ellipse(dx, dy - 10 * s, 13 * s, 6 * s, -0.5, 0, Math.PI * 2);
-  ctx.fillStyle = '#e2e8f0';
-  ctx.fill();
-  ctx.strokeStyle = '#64748b';
-  ctx.stroke();
-  // signal rings
-  for (let i = 0; i < 2; i++) {
-    const ph = ((st.t / 1400 + i / 2) % 1);
-    ctx.beginPath();
-    ctx.ellipse(dx, dy - 12 * s, (8 + ph * 26) * s, (4 + ph * 13) * s, 0, 0, Math.PI * 2);
-    ctx.strokeStyle = `rgba(190,160,255,${0.6 * (1 - ph)})`;
-    ctx.lineWidth = 1.5 * s;
-    ctx.stroke();
-  }
-};
-
-const listener: Painter = (ctx, c, s, st) => {
-  shadow(ctx, c, s, 14, 7);
-  box(ctx, c, s, 0, 0, 0.2, 0.2, 34, 0, PAL.steel);
-  const [px, py] = pt(c, s, 0, 0, 34);
-  const w = Math.sin(st.t / 260) * 2;
-  poly(ctx, [[px, py], [px + 18 * s, py + (3 + w) * s], [px + 18 * s, py + (14 + w) * s], [px, py + 12 * s]], PAL.network);
-  faceText(ctx, 'L', px + 9 * s, py + (8 + w / 2) * s, 'right', 8 * s);
-};
-
-const targetGroup: Painter = (ctx, c, s, st) => {
-  shadow(ctx, c, s, 44, 20);
-  box(ctx, c, s, 0, 0, 1.4, 1.4, 4, 0, '#59506e');
-  // three target slots
-  for (let i = 0; i < 3; i++) {
-    const [x, y] = pt(c, s, -0.3 + i * 0.3, -0.3 + i * 0.3, 5);
-    ctx.beginPath();
-    ctx.ellipse(x, y, 11 * s, 5.5 * s, 0, 0, Math.PI * 2);
-    ctx.strokeStyle = PAL.network;
-    ctx.lineWidth = 2 * s;
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.ellipse(x, y, 4 * s, 2 * s, 0, 0, Math.PI * 2);
-    ctx.fillStyle = `rgba(190,160,255,${0.5 + 0.3 * Math.sin(st.t / 300 + i)})`;
-    ctx.fill();
-  }
-  box(ctx, c, s, 0.5, 0.5, 0.14, 0.14, 30, 4, PAL.steel);
-  const [fx, fy] = pt(c, s, 0.5, 0.5, 34);
-  poly(ctx, [[fx, fy], [fx + 24 * s, fy + 4 * s], [fx + 24 * s, fy + 16 * s], [fx, fy + 12 * s]], PAL.network);
-  faceText(ctx, 'TG', fx + 12 * s, fy + 9 * s, 'right', 8 * s);
-};
-
-const launchTemplate: Painter = (ctx, c, s) => {
-  shadow(ctx, c, s, 38, 17);
-  // drafting table with blueprint sheet
-  for (const [a, b] of [[-0.45, -0.45], [0.45, -0.45], [-0.45, 0.45], [0.45, 0.45]] as const) box(ctx, c, s, a, b, 0.1, 0.1, 12, 0, PAL.steel);
-  box(ctx, c, s, 0, 0, 1.2, 1.2, 3, 12, '#7a5a38');
-  const z = 15.2;
-  poly(ctx, [pt(c, s, -0.5, -0.5, z), pt(c, s, 0.5, -0.5, z), pt(c, s, 0.5, 0.5, z), pt(c, s, -0.5, 0.5, z)], '#1f6fb5', '#0b3d66');
-  ctx.strokeStyle = 'rgba(190,225,255,.55)';
-  ctx.lineWidth = 0.8;
-  for (let i = -2; i <= 2; i++) {
-    const k = i * 0.22;
-    const [x0, y0] = pt(c, s, k, -0.5, z);
-    const [x1, y1] = pt(c, s, k, 0.5, z);
-    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
-    const [u0, v0] = pt(c, s, -0.5, k, z);
-    const [u1, v1] = pt(c, s, 0.5, k, z);
-    ctx.beginPath(); ctx.moveTo(u0, v0); ctx.lineTo(u1, v1); ctx.stroke();
-  }
-  // tiny EC2 outline on the sheet
-  box(ctx, c, s, 0, 0, 0.36, 0.26, 4, 15, PAL.compute);
-  // rolled scroll
-  cyl(ctx, c, s, 0.7, -0.4, 0.09, 14, 12, '#e9d9a6');
-};
-
-const asg: Painter = (ctx, c, s, st) => {
-  shadow(ctx, c, s, 66, 28);
-  const A = 1.9;
-  const B = 1.15;
-  const h = 24;
-  box(ctx, c, s, 0, 0, A, B, h, 0, PAL.compute);
-  // gable and roof
-  const a1 = A / 2 + 0.08;
-  const a0 = -A / 2 - 0.08;
-  const b1 = B / 2 + 0.1;
-  const rise = 16;
-  poly(ctx, [pt(c, s, A / 2, B / 2, h), pt(c, s, A / 2, -B / 2, h), pt(c, s, A / 2, 0, h + rise)], shade(PAL.compute, 0.58));
-  poly(ctx, [pt(c, s, a0, b1, h), pt(c, s, a1, b1, h), pt(c, s, a1, 0, h + rise), pt(c, s, a0, 0, h + rise)], '#7a2d12');
-  poly(ctx, [pt(c, s, a0, 0, h + rise), pt(c, s, a1, 0, h + rise), pt(c, s, a1, -b1, h), pt(c, s, a0, -b1, h)], '#9c3a18');
-  // doors (glow while any unit is deploying is handled by renderer pulses)
-  for (const da of [-0.55, 0.55]) {
-    const [dx, dy] = pt(c, s, da, B / 2, 0);
-    ctx.beginPath();
-    ctx.moveTo(dx - 9 * s, dy + 4 * s);
-    ctx.lineTo(dx - 9 * s, dy - 12 * s);
-    ctx.quadraticCurveTo(dx, dy - 20 * s, dx + 9 * s, dy - 12 * s);
-    ctx.lineTo(dx + 9 * s, dy - 4 * s);
-    ctx.closePath();
-    ctx.fillStyle = '#2a1608';
-    ctx.fill();
-  }
-  const [tx, ty] = pt(c, s, 0, B / 2, 20);
-  faceText(ctx, 'AUTO SCALING', tx, ty, 'left', 8.5 * s);
-  // flag
-  const [px, py] = pt(c, s, A / 2 - 0.1, 0, h + rise);
-  ctx.beginPath();
-  ctx.moveTo(px, py);
-  ctx.lineTo(px, py - 30 * s);
-  ctx.strokeStyle = '#cbd5e1';
-  ctx.lineWidth = 1.5 * s;
-  ctx.stroke();
-  const w = Math.sin(st.t / 240) * 3;
-  poly(ctx, [[px, py - 30 * s], [px + 22 * s, py - (27 - w) * s], [px + 20 * s, py - (18 - w) * s], [px, py - 19 * s]], '#f59e0b');
-};
-
-const rds: Painter = (ctx, c, s) => {
-  shadow(ctx, c, s, 58, 26);
-  box(ctx, c, s, 0, 0, 1.7, 1.2, 24, 0, PAL.database);
-  box(ctx, c, s, 0, 0, 1.84, 1.34, 4, 24, shade(PAL.database, 0.8));
-  // stacked data tanks on the roof
-  cyl(ctx, c, s, -0.35, -0.05, 0.3, 12, 28, '#c7d2fe');
-  cyl(ctx, c, s, 0.4, 0.05, 0.3, 12, 28, '#a5b4fc');
-  const [tx, ty] = pt(c, s, 0, 0.6, 12);
-  faceText(ctx, 'RDS', tx, ty, 'left', 11 * s);
-  const [dx, dy] = pt(c, s, 0.85, 0, 8);
-  faceText(ctx, 'DB', dx, dy, 'right', 8 * s, '#c7d2fe');
-  // loading dock crate
-  box(ctx, c, s, 1.05, 0.55, 0.3, 0.3, 9, 0, '#8b6a3e');
-};
-
-const s3: Painter = (ctx, c, s, st) => {
-  shadow(ctx, c, s, 28, 13);
-  cyl(ctx, c, s, 0, 0, 0.5, 26, 0, PAL.storage, 0.62);
-  const [x, y] = pt(c, s, 0, 0.45, 14);
-  faceText(ctx, 'S3', x, y, 'left', 10 * s);
-  // rim glint
-  const [gx, gy] = pt(c, s, 0, 0, 26);
-  ctx.beginPath();
-  ctx.ellipse(gx, gy, 20 * s * 0.62 * 1.4, 8 * s * 0.62 * 1.4, 0, 0, Math.PI * 2);
-  ctx.strokeStyle = `rgba(220,255,200,${0.35 + 0.15 * Math.sin(st.t / 500)})`;
-  ctx.stroke();
-};
-
-const region: Painter = (ctx, c, s, st) => {
-  shadow(ctx, c, s, 26, 12);
-  box(ctx, c, s, 0, 0, 0.7, 0.7, 8, 0, '#5b6472');
-  const [px, py] = pt(c, s, 0, 0, 8);
-  ctx.beginPath();
-  ctx.moveTo(px, py);
-  ctx.lineTo(px, py - 92 * s);
-  ctx.strokeStyle = '#e2e8f0';
-  ctx.lineWidth = 2.2 * s;
-  ctx.stroke();
-  const w = Math.sin(st.t / 300) * 3;
-  poly(ctx, [[px, py - 92 * s], [px + 52 * s, py - (88 - w) * s], [px + 50 * s, py - (58 + w) * s], [px, py - 60 * s]], '#1d3557');
   ctx.save();
-  ctx.font = `bold ${8 * s}px "Trebuchet MS", Verdana, sans-serif`;
+  ctx.beginPath();
+  ctx.rect(c.x - 200 * s, cut, 400 * s, height + 20 * s);
+  ctx.clip();
+  paint();
+  ctx.restore();
+  ctx.fillStyle = STATUS.updating;
+  ctx.fillRect(c.x + m.box.l * s, cut - 1, (m.box.r - m.box.l) * s, Math.max(1, 1.5 * s));
+}
+
+/** Ground pad under a body that has no sprite: same standard anchor the sprites share, tinted by family. */
+function pad(ctx: Ctx, c: P, s: number, spec: AssetSpec, st: BodyState, tiles = 1) {
+  const f = FAMILIES[spec.family];
+  const rx = 31 * tiles * s;
+  const ry = 15.5 * tiles * s;
+  const rim = st.look === 'degraded' || st.look === 'deleting' ? STATUS.degraded : st.look === 'provisioning' || st.look === 'updating' ? STATUS.updating : st.look === 'stopped' ? STATUS.stopped : (f?.color ?? '#9aa5b1');
+  const pulse = st.look === 'provisioning' || st.look === 'updating' ? 0.55 + 0.35 * Math.sin(st.t / 180) : 1;
+  ctx.save();
+  ctx.beginPath();
+  ctx.ellipse(c.x, c.y, rx, ry, 0, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(14,20,28,.7)';
+  ctx.fill();
+  ctx.globalAlpha *= pulse;
+  ctx.lineWidth = Math.max(1.5, 2.2 * s);
+  ctx.strokeStyle = rim;
+  ctx.stroke();
+  ctx.restore();
+  if (st.busy) drawSpinner(ctx, c, rx * 1.1, ry * 1.1, s, st.t);
+}
+
+// ---------------------------------------------------------------- neutral block (fallback)
+function drawNeutral(ctx: Ctx, spec: AssetSpec, c: P, s: number, st: BodyState) {
+  const color = bodyColor(spec, st.look, st.t);
+  pad(ctx, c, s, spec, st);
+  const m = NEUTRAL;
+  withReveal(ctx, m, c, s, st, () => {
+    shadow(ctx, c, s, 24, 11);
+    box(ctx, c, s, 0, 0, 0.82, 0.82, spec.rep === 'boundary' ? 16 : 30, 0, color);
+    const [fx, fy] = pt(c, s, 0, 0.41, spec.rep === 'boundary' ? 8 : 15);
+    faceText(ctx, spec.short.length > 6 ? spec.short.slice(0, 6) : spec.short, fx, fy, (spec.short.length > 4 ? 8 : 10) * s);
+    // clearly marked placeholder: a notch on the top face
+    const [nx, ny] = pt(c, s, 0, 0, spec.rep === 'boundary' ? 16 : 30);
+    ctx.beginPath();
+    ctx.ellipse(nx, ny, 5 * s, 2.5 * s, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255,255,255,.35)';
+    ctx.fill();
+  });
+  const outline = st.selected ?? st.hovered;
+  if (outline) {
+    const [x0, y0] = pt(c, s, -0.41, 0.41, 30);
+    ctx.save();
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = st.selected ? 2.5 : 1.5;
+    ctx.strokeRect(x0 - 2 * s, y0 - 2 * s, 56 * s, 38 * s);
+    ctx.restore();
+  }
+}
+
+// ---------------------------------------------------------------- plate: a flat labelled slab next to its parent
+function groundText(ctx: Ctx, text: string, c: P, s: number, z: number, size: number, color: string) {
+  const p = pt(c, s, 0, 0, z);
+  ctx.save();
+  ctx.translate(p[0], p[1]);
+  ctx.transform(1, 0.5, -1, 0.5, 0, 0);
+  ctx.scale(0.5, 1);
+  ctx.font = `bold ${size}px "Trebuchet MS", Verdana, sans-serif`;
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#ffd166';
-  ctx.fillText('REGION', px + 25 * s, py - 77 * s);
-  ctx.fillText('us-east-1', px + 25 * s, py - 67 * s);
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = color;
+  ctx.fillText(text, 0, 0);
   ctx.restore();
-};
+}
 
-const generic: Painter = (ctx, c, s) => {
-  shadow(ctx, c, s, 20, 9);
-  box(ctx, c, s, 0, 0, 0.6, 0.6, 14, 0, PAL.steel);
-};
+function drawPlate(ctx: Ctx, spec: AssetSpec, c: P, s: number, st: BodyState) {
+  const f = FAMILIES[spec.family];
+  const color = bodyColor(spec, st.look, st.t);
+  const dark = shade(color, 0.42);
+  const A = 1.0;
+  const B = 0.62;
+  const z = 5;
+  if (st.busy) drawSpinner(ctx, c, 34 * s, 17 * s, s, st.t);
+  withReveal(ctx, PLATE, c, s, st, () => {
+    shadow(ctx, c, s, 26, 11);
+    // slab edge, then the lit top with a family-coloured rim
+    poly(ctx, [pt(c, s, -A / 2, B / 2, 0), pt(c, s, A / 2, B / 2, 0), pt(c, s, A / 2, B / 2, z), pt(c, s, -A / 2, B / 2, z)], shade(dark, 0.7));
+    poly(ctx, [pt(c, s, A / 2, B / 2, 0), pt(c, s, A / 2, -B / 2, 0), pt(c, s, A / 2, -B / 2, z), pt(c, s, A / 2, B / 2, z)], shade(dark, 0.5));
+    const top: [number, number][] = [pt(c, s, -A / 2, -B / 2, z), pt(c, s, A / 2, -B / 2, z), pt(c, s, A / 2, B / 2, z), pt(c, s, -A / 2, B / 2, z)];
+    poly(ctx, top, dark, color);
+    ctx.lineWidth = Math.max(1.2, 1.8 * s);
+    ctx.stroke();
+    if (spec.assetId) drawPlateMachine(ctx, spec.assetId, c, s, st.look, st.t, st.busy);
+    if (st.labels && st.plateText) groundText(ctx, st.plateText, c, s, z, 10 * s, '#fff');
+    else {
+      // labels off: a pip carries the colour, the shape tells it is a plate
+      const [px, py] = pt(c, s, -A / 2 + 0.18, 0, z);
+      ctx.beginPath();
+      ctx.ellipse(px, py, 3 * s, 1.5 * s, 0, 0, Math.PI * 2);
+      ctx.fillStyle = f?.color ?? color;
+      ctx.fill();
+    }
+  });
+  const outline = st.selected ?? st.hovered;
+  if (outline) {
+    ctx.save();
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = st.selected ? 2.5 : 1.5;
+    ctx.beginPath();
+    top4(ctx, c, s, A, B, z);
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+function top4(ctx: Ctx, c: P, s: number, A: number, B: number, z: number) {
+  const pts = [pt(c, s, -A / 2, -B / 2, z), pt(c, s, A / 2, -B / 2, z), pt(c, s, A / 2, B / 2, z), pt(c, s, -A / 2, B / 2, z)];
+  pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.closePath();
+}
 
-const PAINTERS: Record<Kind, Painter> = {
-  ec2,
-  alb,
-  route53,
-  listener,
-  'target-group': targetGroup,
-  asg,
-  'launch-template': launchTemplate,
-  rds,
-  s3,
-  region,
-  generic,
-};
-
-/** Service name printed under each body (plain text, no logo). */
-export const SERVICE_NAME: Record<Kind, string> = {
-  ec2: 'EC2 unit',
-  alb: 'ALB gate',
-  route53: 'Route 53',
-  listener: 'Listener',
-  'target-group': 'Target group',
-  asg: 'Auto Scaling barracks',
-  'launch-template': 'Launch template',
-  rds: 'RDS storehouse',
-  s3: 'S3 bucket',
-  region: 'Region',
-  generic: 'Resource',
-};
-
-export function drawBody(ctx: Ctx, kind: Kind, anchor: P, scale: number, st: BodyState) {
+/** Draw one body standing on the ground point `anchor` (scale = camera scale x body scale). */
+export function drawBody(ctx: Ctx, spec: AssetSpec, anchor: P, scale: number, st: BodyState) {
   ctx.save();
-  ctx.globalAlpha = st.alpha;
-  PAINTERS[kind](ctx, anchor, scale, st);
+  ctx.globalAlpha *= st.alpha;
+  const done =
+    spec.assetId !== null && spec.rep !== 'plate' &&
+    drawAssetSprite(ctx, spec.assetId, anchor, scale, { t: st.t, state: st.look, reveal: st.reveal, selected: st.selected ?? null, hovered: st.hovered ?? null, alpha: 1, busy: st.busy, invoked: st.invoked, industrialVariant: st.industrialVariant });
+  if (!done) {
+    if (spec.rep === 'plate') drawPlate(ctx, spec, anchor, scale, st);
+    else drawNeutral(ctx, spec, anchor, scale, st);
+  }
   ctx.restore();
 }

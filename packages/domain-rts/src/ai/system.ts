@@ -7,6 +7,7 @@ import { newAiPlayer, ensureAi } from './create';
 import { resolveParams } from './difficulty';
 import { closeLedger, manageSupply, manageWorkers, trainWorkers, trackIncome } from './economy';
 import { rolesOf, type Mind } from './mind';
+import { runNaval } from './naval';
 import { research, rescueSites, runPlan, trainArmy } from './production';
 import { readAi, type AiPlayer } from './schema';
 import { runScout, updateSweep } from './scout';
@@ -77,6 +78,7 @@ function decide(ctx: SystemContext, ai: AiPlayer, trace: AiTrace | undefined): v
   runArmy(m);
   manageWorkers(m);
   trainWorkers(m);
+  runNaval(m);
   manageSupply(m);
   runPlan(m);
   trainArmy(m);

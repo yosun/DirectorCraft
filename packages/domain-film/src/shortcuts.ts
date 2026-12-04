@@ -1,6 +1,6 @@
 import type { ShortcutContext, ShortcutResult } from '@directorcraft/surface';
 import { filmState, STAGE_POINT } from './film';
-import { MARK_IDS, SHOT_DURATION, type MarkId } from './shot';
+import { MARK_IDS, type MarkId } from './shot';
 
 /**
  * "Command shortcuts" (typed phrases, not AI). They resolve to the same Move command the right-click issues, so the captured
@@ -49,6 +49,6 @@ export function parseMove(text: string, ctx: ShortcutContext): ShortcutResult | 
     target = { type: STAGE_POINT, x: Number(point![2]), y: Number(point![3]) };
   }
   // A move longer than the shot is refused, so a short shot gets a move that fits it.
-  const duration = Math.min(SHOT_DURATION, filmState(ctx.view).duration);
+  const duration = filmState(ctx.view).duration;
   return { ok: true, command: { capability: 'move', entityIds: w.ids, target, args: { duration } } };
 }

@@ -38,6 +38,9 @@ export interface HistoryEntry {
   readonly durationBy?: string | null;
   /** Performer counter before an Add performer command (additive). */
   readonly seq?: number;
+  /** Looks before a Set look command (null = no authored look) and who set them (additive). */
+  readonly looks?: Readonly<Record<string, Readonly<Record<string, unknown>> | null>>;
+  readonly lookBy?: Readonly<Record<string, string | null>>;
 }
 
 export interface FilmState {
@@ -54,6 +57,13 @@ export interface FilmState {
   readonly durationBy: string | null;
   /** Performers ever created, seeds included. Names "Performer 5"; never decremented, so a name is not reused (R-q). */
   readonly performerSeq: number;
+  /**
+   * Authored looks (Character Caster), full `Look` objects keyed by performer. Additive: absent until the first Set look, so journals
+   * written before looks replay to the same state; a performer without an entry is drawn with `defaultLook` (cast.ts).
+   */
+  readonly looks?: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
+  /** Last command that set each performer's look (additive). Used to refuse out-of-order undo. */
+  readonly lookBy?: Readonly<Record<string, string | null>>;
 }
 
 /**
@@ -73,6 +83,27 @@ export const PERFORMERS: readonly { id: string; label: string; start: Pt; color:
 ];
 /** Colours for performers added later, cycled by creation number. */
 export const ADDED_COLORS = ['#c678dd', '#56b6c2', '#e5a050', '#98c379', '#e06c75', '#61afef'] as const;
+
+/**
+ * Skin tones and hair colours (sRGB hex) for the cast. The one bundled body has a single baked tone, so each performer's
+ * look is tinted from these lists; view-only, never journaled. Spans very light to very deep.
+ */
+export const SKIN_TONES = ['#f4d6c0', '#e8bf9a', '#d4a276', '#b9805a', '#8f5a3c', '#6b4129', '#f0c8a8', '#a8714b'] as const;
+export const HAIR_COLORS = ['#1c1410', '#4a2c17', '#8a4b22', '#c9a24a', '#a8452a', '#9a9a9a'] as const;
+const FIXED_LOOKS: Readonly<Record<string, { skin: string; hair: string }>> = {
+  'perf-1': { skin: SKIN_TONES[0], hair: HAIR_COLORS[2] }, // Ada: fair, auburn-brown
+  'perf-2': { skin: SKIN_TONES[5], hair: HAIR_COLORS[0] }, // Bo: deep, black
+  'perf-3': { skin: SKIN_TONES[2], hair: HAIR_COLORS[3] }, // Cy: tan, blond
+  'perf-4': { skin: SKIN_TONES[1], hair: HAIR_COLORS[5] }, // Dee: light-medium, grey
+};
+/** The look of a performer: fixed for the four originals, cycled by the shirt-colour slot for added ones (stable for a given id). */
+export function appearanceFor(id: string, color: string): { skin: string; hair: string } {
+  const fixed = FIXED_LOOKS[id];
+  if (fixed) return fixed;
+  let slot = (ADDED_COLORS as readonly string[]).indexOf(color);
+  if (slot < 0) slot = [...id].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
+  return { skin: SKIN_TONES[(slot * 3 + 1) % SKIN_TONES.length] as string, hair: HAIR_COLORS[(slot * 5 + 2) % HAIR_COLORS.length] as string };
+}
 
 export function initialFilmState(): FilmState {
   const cues: Record<string, readonly Cue[]> = {};

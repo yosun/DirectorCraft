@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { getRuleset } from '../ruleset';
 import { artSlotId, enumerateArtSlots } from '../ruleset/art';
 import { createFakeCtx } from './fakeCanvas';
+import { fogDetail } from './fog';
 import { constructionStage, slotOf, spriteSpec, unitPose } from './sprites';
 import { createTestWorld } from './testWorld';
 import type { ArtImage } from './canvasTypes';
@@ -200,9 +201,11 @@ describe('reduced motion and interpolation', () => {
       u.x = 50500;
       u.y = 50500;
       w.view.step(1);
-      w.renderer.draw(createFakeCtx(), EMPTY, 16);
+      w.renderer.draw(createFakeCtx(), EMPTY, 40);
       const fog = (w.canvases.made[0] as unknown as { ctx: { images: Array<{ data: Uint8ClampedArray }> } }).ctx.images[0]!;
-      return fog.data[(20 * 64 + 20) * 4 + 3] as number;
+      const ss = fogDetail({ w: 64, h: 64 });
+      const px = 20 * ss + Math.floor(ss / 2);
+      return fog.data[(px * 64 * ss + px) * 4 + 3] as number;
     };
     expect(alphaAfterLosingSight(true)).toBe(140); // explored, no longer visible: dim at once
     const smooth = alphaAfterLosingSight(false);

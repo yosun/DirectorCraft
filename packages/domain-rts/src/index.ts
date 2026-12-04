@@ -19,5 +19,7 @@ export type { CardPlan, PlanItem } from './capabilities-card';
 export * as sim from './sim';
 /** Renderer, minimap and the engine view (R4). */
 export * as render from './render';
+/** The 3D (WebGL) map: renderer, camera maths, view-mode store (the default view; the 2D renderer is the fallback). */
+export * as render3d from './render3d';
 /** Panels and their view models (R4). */
 export * as panels from './panels';

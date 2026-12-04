@@ -81,6 +81,40 @@ export function enqueueResearch(state: EngineState, rx: RulesetIndex, owner: num
   return null;
 }
 
+/**
+ * Queues the in-place upgrade of a building to `BuildingDef.upgradesTo`. Pays now (the target's cost). Queue rules: the upgrade is
+ * one item of the ordinary queue, so it takes a slot, waits behind what is queued before it, and while it is the front item
+ * nothing else in that queue progresses (the building keeps its place, hit points and rally point). Only one upgrade at a time
+ * per building. A cancel on its queue index refunds exactly what was paid.
+ */
+export function enqueueUpgrade(state: EngineState, rx: RulesetIndex, owner: number, buildingId: number): ReasonCode | null {
+  const b = queueTarget(state, rx, owner, buildingId);
+  if (typeof b === 'string') return b;
+  const target = rx.buildings.get(rx.buildings.get(b.defId)?.upgradesTo ?? '');
+  if (!target) return 'no-upgrade';
+  if (b.queue.some((q) => q.kind === 'upgrade')) return 'already-upgrading';
+  if (!requirementsMet(state, rx, owner, target.requires)) return 'requirements-not-met';
+  if (b.queue.length >= ruleParams(rx.ruleset).maxQueue) return 'production-queue-full';
+  const p = state.players[owner] as NonNullable<EngineState['players'][number]>;
+  if (!canAfford(p, target.cost)) return 'cannot-afford';
+  pay(p, target.cost);
+  b.queue.push({ kind: 'upgrade', def: target.id, progress: 0, total: target.buildTicks, paid: { ...target.cost } });
+  return null;
+}
+
+/** The building becomes its upgrade target: same entity, same place, new definition. It gains the extra hit points. */
+function finishUpgrade(ctx: SystemContext, b: Entity, targetId: string): void {
+  const { state, rx } = ctx;
+  const target = rx.buildings.get(targetId);
+  if (!target) return;
+  b.defId = target.id;
+  recomputeStats(state, rx, b);
+  recomputeSupply(state, rx);
+  emit(state, { type: 'complete', tick: ctx.tick, id: b.id, defId: target.id, owner: b.owner });
+  // The thin core entity carries the archetype, so the host swaps it for one of the new definition (runtime-state.ts).
+  emit(state, { type: 'custom', tick: ctx.tick, name: 'morph', data: { id: b.id, defId: target.id } });
+}
+
 /** Larva an item used comes back when it is cancelled. */
 function returnLarva(rx: RulesetIndex, b: Entity, kind: string): void {
   const larva = hookOf(rx.ruleset, 'larva-creep');
@@ -184,6 +218,7 @@ export function productionSystem(ctx: SystemContext): void {
         applyRally(ctx, b, u);
       }
     } else if (item.kind === 'research') completeUpgrade(state, rx, b.owner, item.def, ctx.tick);
+    else if (item.kind === 'upgrade') finishUpgrade(ctx, b, item.def);
     b.queue.shift();
     delete b.data.stall;
   }

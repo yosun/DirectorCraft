@@ -7,6 +7,6 @@ import { renderMinimap } from './minimap';
  * AWSCraft isometric battlefield (G2). Stable export name: `awsRenderer` (G1 registers it).
  * The static `contract` uses a default camera; while mounted, the live contract bound through `bindContract` replaces it.
  */
-export const awsRenderer = surfaceRenderer({ id: 'aws-iso', component: AwsIsoView, contract: makeContract(createEngine()), minimap: renderMinimap });
+export const awsRenderer = surfaceRenderer({ id: 'aws-iso', title: 'Architecture map', component: AwsIsoView, contract: makeContract(createEngine()), minimap: renderMinimap });
 
 export { ART_KEYS, artEntry, artRefs, awsArt } from './svgArt';
