@@ -176,6 +176,8 @@ export interface DraftRequest {
 export interface ObjectService {
   /** Label carried by every generated object (status honesty), e.g. "AI generated (fal.ai)". */
   readonly sourceLabel: string;
+  /** One sentence shown above the routes (for example who pays and the daily limits), or undefined. */
+  readonly notice?: string | undefined;
   readonly routes: readonly ObjectRouteInfo[];
   /** Every key the routes, the checker and the fixers may need. */
   readonly keys: readonly ObjectKeySlot[];

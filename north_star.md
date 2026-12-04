@@ -1,6 +1,6 @@
 # DirectorCraft North Star
 
-Derived from `/Users/mbp16_2022_m1max/MyTests/DirectorCraft/DIRECTORCRAFT_SPEC.md`. The spec stays authoritative. If this file and the spec differ, the spec wins and this file is fixed.
+Derived from `<repo>/DIRECTORCRAFT_SPEC.md`. The spec stays authoritative. If this file and the spec differ, the spec wins and this file is fixed.
 
 ## Purpose
 

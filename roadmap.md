@@ -1,6 +1,6 @@
 # DirectorCraft Roadmap
 
-Execution order for `/Users/mbp16_2022_m1max/MyTests/DirectorCraft/DIRECTORCRAFT_SPEC.md`. Phases organize work; they do not reduce scope. Workstream letters match `tasks.md`.
+Execution order for `<repo>/DIRECTORCRAFT_SPEC.md`. Phases organize work; they do not reduce scope. Workstream letters match `tasks.md`.
 
 Rule for all phases: first get a browser interaction working. Build only modules the demo exercises. Reuse working components and accessible first-party components through adapters.
 

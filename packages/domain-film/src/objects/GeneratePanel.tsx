@@ -19,7 +19,8 @@ async function pictureInput(file: File): Promise<ObjectImageInput | string> {
   const ok = file.type === 'image/png' || file.type === 'image/jpeg' || file.type === 'image/webp';
   if (!ok) return 'Use a PNG, JPEG or WebP picture.';
   const bytes = new Uint8Array(await file.arrayBuffer());
-  let big = bytes.length > 6 * 1024 * 1024;
+  // The site's server takes pictures up to 4 MB; anything bigger, or over 2048 px, is made smaller here first.
+  let big = bytes.length > 3.5 * 1024 * 1024;
   let bitmap: ImageBitmap | null = null;
   try {
     bitmap = await createImageBitmap(file);
@@ -384,6 +385,11 @@ export function GenerateTab({ where, dispatch }: { where: { x: number; y: number
   return (
     <div className="obj-generate">
       {blocked && <p className="film-error" role="alert">{blocked}</p>}
+      {svc.notice && (
+        <p className="obj-notice" data-testid="object-notice">
+          {svc.notice}
+        </p>
+      )}
       <fieldset className="obj-routes">
         <legend>Make it from</legend>
         {svc.routes.map((r) => (

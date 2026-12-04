@@ -1,6 +1,6 @@
 # DirectorCraft Tasks
 
-One checkbox per requirement or acceptance check in `/Users/mbp16_2022_m1max/MyTests/DirectorCraft/DIRECTORCRAFT_SPEC.md`. Format: `T-id (INV) requirement. Owner. Proof.`
+One checkbox per requirement or acceptance check in `<repo>/DIRECTORCRAFT_SPEC.md`. Format: `T-id (INV) requirement. Owner. Proof.`
 
 Owners (see `.kiro/steering/rulings.md`): **B** docs, **C** core/foundation (packages/core, root config, apps/host skeleton), **D** surface (surface, themes, host integration, build palette, Playwright smoke), **E** film (domain-film, widget-timeline), **F** crew (domain-crew), **G** AWS (domain-aws, assets, S3 spec), **H** integration/e2e/build.
 Proof: `unit`, `prop` (property test), `pw` (Playwright). Blocked checks are recorded as `[~] BLOCKED: reason`, never silently dropped.

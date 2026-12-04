@@ -4,7 +4,7 @@ inclusion: always
 
 # Rulings and working agreements
 
-Source for R-a..R-l: section 4 of `/Users/mbp16_2022_m1max/MyTests/DirectorCraft/.crew/plan-review.md`. These are binding defaults. They refine the spec and never reduce it. Where a ruling and `/Users/mbp16_2022_m1max/MyTests/DirectorCraft/DIRECTORCRAFT_SPEC.md` conflict, the spec text wins and the worker reports the conflict.
+Source for R-a..R-l: section 4 of `<repo>/.crew/plan-review.md`. These are binding defaults. They refine the spec and never reduce it. Where a ruling and `<repo>/DIRECTORCRAFT_SPEC.md` conflict, the spec text wins and the worker reports the conflict.
 
 ## Rulings
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { combineObjectServices } from '@directorcraft/shared';
-import { AI3D_NO_PATH_WORDS, createAi3dObjectService, parseCheck } from './ai3dObjects';
+import { AI3D_NO_PATH_WORDS, createAi3dObjectService } from './ai3dObjects';
+import { parseCheck } from './ai3dRequests';
 import { createFalObjectService } from './objectService';
 import { createCredentialStore } from './credentials';
 
@@ -118,7 +119,7 @@ describe('AI3D objects: the picture is drawn, checked, fixed and approved before
     expect([m.modelLabel, calls[0]!.url, calls[0]!.auth, (calls[0]!.json as { model: string }).model]).toEqual(['Muse Image (Meta)', 'https://api.meta.ai/v1/images/edits', `Bearer ${META}`, 'muse-image-1.0']);
     calls.length = 0;
     const g = await svc.fixPicture!({ image, prompt: 'chair', instruction: '', fixer: 'gpt' });
-    expect([g.modelLabel, calls[0]!.url, calls[0]!.auth, calls[0]!.form]).toEqual(['GPT Image 2.6 Flare (OpenAI)', 'https://api.openai.com/v1/images/edits', `Bearer ${OAI}`, ['model', 'prompt', 'image', 'size', 'quality']]);
+    expect([g.modelLabel, calls[0]!.url, calls[0]!.auth, calls[0]!.form]).toEqual(['GPT Image 2.6 Flare (OpenAI)', 'https://api.openai.com/v1/images/edits', `Bearer ${OAI}`, ['model', 'prompt', 'size', 'quality', 'image']]);
     expect(g.bytes).toEqual(PNG);
   });
 

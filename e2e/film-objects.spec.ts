@@ -370,4 +370,41 @@ test.describe('3D objects on the film stage', () => {
     expect(calls.map((c) => c.endpoint)).toEqual(['fal-ai/sam-3/3d-objects']);
     expect(calls[0]!.body).toMatchObject({ prompt: 'chair', export_textured_glb: true });
   });
+
+  test('on the live site the server holds the keys: no key fields, a notice, and the same approval flow through /api/gen', async ({ page }) => {
+    const calls: string[] = [];
+    const ply = gaussianPly(2000);
+    let polls = 0;
+    await page.route('**/api/gen/**', async (route) => {
+      const r = route.request();
+      const path = new URL(r.url()).pathname;
+      calls.push(`${r.method()} ${path}`);
+      expect(r.headers()['authorization']).toBeUndefined();
+      if (path === '/api/gen/status') return route.fulfill({ json: { ok: true, services: { ai3d: true, meta: true, openai: true }, dailyBudgetUsd: 10, visitorDailyUsd: 1, spentTodayUsd: 0 } });
+      if (path === '/api/gen/draw' || path === '/api/gen/splat') return route.fulfill({ status: 202, json: { job: path.endsWith('draw') ? 'tdraw' : 'tsplat' } });
+      if (path === '/api/gen/check') return route.fulfill({ json: { ok: true, problems: [] } });
+      if (path.startsWith('/api/gen/jobs/')) {
+        const splat = path.endsWith('tsplat');
+        return route.fulfill({ json: ++polls % 2 ? { status: 'running', files: [] } : { status: 'succeeded', files: [{ name: splat ? 'idol.ply' : 'p.png', role: splat ? 'splat' : 'image', content_type: splat ? 'application/octet-stream' : 'image/png', token: splat ? 'fs' : 'fi' }] } });
+      }
+      if (path === '/api/gen/files/fi') return route.fulfill({ status: 200, contentType: 'image/png', body: PICTURE });
+      if (path === '/api/gen/files/fs') return route.fulfill({ status: 200, contentType: 'application/octet-stream', body: ply });
+      return route.fulfill({ status: 404, json: { error: { message: 'no' } } });
+    });
+    await open(page);
+    await openAdder(page);
+    const dialog = page.getByRole('dialog', { name: 'Add a 3D object' });
+    await dialog.getByRole('tab', { name: 'Generate' }).click();
+    await expect(dialog.getByTestId('object-notice')).toHaveText('Free to try: this site pays, up to $1 a day for each visitor and $10 a day in all. No key needed.');
+    await expect(dialog.getByLabel(/^Your AI3D key/)).toHaveCount(0);
+    await expect(dialog.getByText(/^Optional keys/)).toHaveCount(0);
+    await dialog.getByLabel(/^Describe the object/).fill('a brass lamp');
+    await dialog.getByRole('button', { name: /^Draw the picture/ }).click();
+    const approval = page.getByRole('dialog', { name: 'Approve the picture' });
+    await expect(approval.getByText('Looks good for 3D')).toBeVisible();
+    await expect(approval.getByRole('button', { name: /^Fix with GPT Image 2\.6/ })).toBeEnabled();
+    await approval.getByRole('button', { name: /^Approve and make the 3D splat/ }).click();
+    await expect.poll(async () => (await objects(page)).map((o) => [o.name, o.asset.kind, o.render?.state]), { timeout: 30_000 }).toEqual([['a brass lamp', 'splat', 'ready']]);
+    expect(calls.filter((c) => c.startsWith('POST'))).toEqual(['POST /api/gen/draw', 'POST /api/gen/check', 'POST /api/gen/splat']);
+  });
 });

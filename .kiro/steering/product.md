@@ -4,7 +4,7 @@ inclusion: always
 
 # Product
 
-DirectorCraft is a standalone, embeddable RTS control surface: shared selection, command cards, queue and inspector. Three domains plug in through SDK registrations and appear in a domain switcher. Authoritative spec: `/Users/mbp16_2022_m1max/MyTests/DirectorCraft/DIRECTORCRAFT_SPEC.md`. Derived files (`north_star.md`, `roadmap.md`, `tasks.md`) must not reduce its scope.
+DirectorCraft is a standalone, embeddable RTS control surface: shared selection, command cards, queue and inspector. Three domains plug in through SDK registrations and appear in a domain switcher. Authoritative spec: `<repo>/DIRECTORCRAFT_SPEC.md`. Derived files (`north_star.md`, `roadmap.md`, `tasks.md`) must not reduce its scope.
 
 ## Domains
 

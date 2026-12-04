@@ -12,6 +12,8 @@ export * from './imageService';
 export * from './objectService';
 export * from './objectModels';
 export * from './ai3dObjects';
+export * from './ai3dRequests';
+export * from './hostedObjects';
 export * from './fal';
 export * from './prompts';
 export * from './postprocess';

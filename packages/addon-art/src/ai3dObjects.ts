@@ -37,7 +37,24 @@ import type {
 import { memoryImageStore } from '@directorcraft/shared';
 import { keyProblem, redact, type StorageLike } from './credentials';
 import { systemClock } from './fal';
-import { PICTURE_PROMPT_SUFFIX, toDataUri } from './objectModels';
+import { toDataUri } from './objectModels';
+import {
+  AI3D_PRICE_USD,
+  SPLAT_CHOICES,
+  ai3dWords,
+  checkBody,
+  drawJobBody,
+  gptFixFields,
+  imageTypeOf,
+  isImageArtifact,
+  isSplatArtifact,
+  kleinJobBody,
+  museFixBody,
+  parseCheck,
+  splatJobBody,
+  type Ai3dArtifact,
+  type SplatChoiceId,
+} from './ai3dRequests';
 import { objectSlug } from './objectService';
 
 export const AI3D_OBJECT_PATH = '/ai3d';
@@ -49,22 +66,7 @@ export const AI3D_KEY_STORAGE = 'directorcraft.addon-render.ai3d-key';
 export const META_KEY_STORAGE = 'directorcraft.objects.meta-key';
 export const OPENAI_KEY_STORAGE = 'directorcraft.objects.openai-key';
 
-export const AI3D_MODELS = { draw: 'sana-sprint', klein: 'flux-3-klein-edit', idol: 'idol', triposplat: 'triposplat' } as const;
-export const META_MODELS = { check: 'muse-ember-1.0', image: 'muse-image-1.0' } as const;
-export const OPENAI_IMAGE_MODEL = 'gpt-image-2.6-flare';
 
-/**
- * Estimated dollars, read 2026-12-03 from AI3D's /v2/billing/prices and the providers' pages. Sana Sprint reserves 2 megapixels at
- * $0.0025; FLUX.3 Klein edit reserves 2 at $0.009; Idol is $0.01 through Muna ("Real photo") and $0.10 otherwise; TripoSplat reserves
- * 30 Tripo credits at $0.01. Muse Ember and GPT Image are billed by tokens; the figures for them are rough estimates.
- */
-export const AI3D_PRICE_USD = { draw: 0.005, check: 0.005, klein: 0.018, muse: 0.01, gpt: 0.02, idolFast: 0.01, idolRender: 0.1, triposplat: 0.3 } as const;
-
-export const SPLAT_CHOICES: readonly ObjectChoice[] = [
-  { id: 'idol-fast', label: 'Idol, fast', estimateUsd: AI3D_PRICE_USD.idolFast, typicalSeconds: 15, note: 'About 15 seconds. Works for photos and for drawn pictures.' },
-  { id: 'idol-render', label: 'Idol, render mode', estimateUsd: AI3D_PRICE_USD.idolRender, typicalSeconds: 90, note: 'Tighter framing made for renders and drawn pictures; slower.' },
-  { id: 'triposplat', label: 'TripoSplat', estimateUsd: AI3D_PRICE_USD.triposplat, typicalSeconds: 60, note: "Tripo's picture-to-splat model." },
-];
 
 // ------------------------------------------------------------------ keys
 
@@ -157,25 +159,6 @@ const realSleep = (ms: number, signal?: AbortSignal) =>
 export const AI3D_NO_PATH_WORDS =
   'This page has no connection to AI3D. AI3D does not accept calls from web pages, so DirectorCraft reaches it through a path on its own server (/ai3d). Run DirectorCraft on your own computer (pnpm dev), or ask the owner to turn that path on. Importing your own 3D files still works.';
 
-/** Plain words for an AI3D answer that is not a success. */
-export function ai3dWords(status: number, detail: string, what: string): string {
-  const d = detail.toLowerCase();
-  if (status === 401) return 'AI3D did not accept the key. It may be wrong or revoked.';
-  if (status === 402 || /credit|insufficient|balance/.test(d)) return 'The AI3D account has no credit left. Add credit on api.ai3d.dev and try again.';
-  if (status === 403) return `AI3D refused this key for ${what}. The key needs write permission and must allow this model.`;
-  if (status === 429) return 'AI3D is busy or the request limit was reached. Wait a moment and try again.';
-  if (status === 503 && /pricing/.test(d)) return `AI3D cannot price ${what} right now, so it did not start. Try again shortly, or pick another model.`;
-  if (status === 422 || status === 400) return `AI3D could not use this request for ${what}.`;
-  if (status >= 500) return `AI3D had a problem on its side with ${what}. Try again shortly.`;
-  return `AI3D answered ${status} for ${what}.`;
-}
-
-interface Ai3dArtifact {
-  readonly name?: string;
-  readonly role?: string;
-  readonly content_type?: string;
-  readonly download_url?: string;
-}
 interface Ai3dJob {
   readonly id?: string;
   readonly status?: string;
@@ -311,10 +294,7 @@ export function createAi3dObjectService(env: Ai3dObjectEnv): Ai3dObjectService {
     return bytes;
   }
   const pickArtifact = (job: Ai3dJob, test: (a: Ai3dArtifact) => boolean) => (job.artifacts ?? []).find(test);
-  const isImage = (a: Ai3dArtifact) => a.role === 'image' || /^image\//.test(a.content_type ?? '') || /\.(png|jpe?g|webp)$/i.test(a.name ?? '');
-  const isSplat = (a: Ai3dArtifact) => a.role === 'splat' || /\.(ply|splat)$/i.test(a.name ?? '');
-  const imageType = (a: Ai3dArtifact, bytes: Uint8Array): ObjectImageInput['type'] =>
-    bytes[0] === 0x89 ? 'image/png' : bytes[0] === 0xff ? 'image/jpeg' : /webp/.test(a.content_type ?? '') || bytes[8] === 0x57 ? 'image/webp' : 'image/png';
+  const imageType = (a: Ai3dArtifact, bytes: Uint8Array): ObjectImageInput['type'] => imageTypeOf(bytes, a.content_type);
 
   // ---------------------------------------------------------------- the picture: draw, check, fix
 
@@ -324,21 +304,16 @@ export function createAi3dObjectService(env: Ai3dObjectEnv): Ai3dObjectService {
     if (!prompt) throw new Error('Describe the object first.');
     if (prompt.length > 3000) throw new Error('Use a shorter description (under 3,000 characters).');
     const job = await runJob(
-      { model: AI3D_MODELS.draw, input: { prompt: `${prompt}${PICTURE_PROMPT_SUFFIX}`, image_size: 'square_hd', output_format: 'png' } },
+      drawJobBody(prompt),
       'the picture',
       { signal: req.signal, onStatus: req.onStatus, working: 'drawing the picture', deadlineMs: 3 * 60_000 },
     );
-    const a = pickArtifact(job, isImage);
+    const a = pickArtifact(job, isImageArtifact);
     if (!a) throw new Error('AI3D finished without a picture.');
     req.onStatus?.('downloading the picture');
     const bytes = await artifact(a, 'the picture', req.signal);
     return { bytes, type: imageType(a, bytes), prompt, modelLabel: 'Sana Sprint (AI3D)', costUsd: AI3D_PRICE_USD.draw };
   }
-
-  const CHECK_PROMPT = (what: string) =>
-    `You check pictures before a single-image-to-3D model turns them into a 3D Gaussian splat. The person asked for: "${what}".
-A good picture shows exactly one whole object matching that description, fully in frame with a margin on every side (nothing cut off), centred, on a plain uncluttered background, evenly lit, with no text, watermark, frame, extra objects or people, and with a clear three-quarter or front view.
-Reply with JSON only, no other text: {"ok": true|false, "problems": ["short plain sentence", ...], "fix": "one instruction for an image editor that would fix every problem, or an empty string"}. Use an empty problems list when ok is true.`;
 
   async function checkPicture(o: { image: ObjectImageInput; prompt: string; signal?: AbortSignal | undefined }): Promise<PictureCheck> {
     const key = need(metaKey);
@@ -350,10 +325,7 @@ Reply with JSON only, no other text: {"ok": true|false, "problems": ["short plai
         credentials: 'omit',
         referrerPolicy: 'no-referrer',
         signal: o.signal,
-        body: JSON.stringify({
-          model: META_MODELS.check,
-          messages: [{ role: 'user', content: [{ type: 'text', text: CHECK_PROMPT(o.prompt.slice(0, 600)) }, { type: 'image_url', image_url: { url: toDataUri(o.image.bytes, o.image.type) } }] }],
-        }),
+        body: JSON.stringify(checkBody(toDataUri(o.image.bytes, o.image.type), o.prompt)),
       });
     } catch (e) {
       if (o.signal?.aborted || isAbort(e)) throw cancelled();
@@ -365,22 +337,18 @@ Reply with JSON only, no other text: {"ok": true|false, "problems": ["short plai
     return { ...parseCheck(text), modelLabel: 'Muse Ember (Meta)', costUsd: AI3D_PRICE_USD.check };
   }
 
-  const FIX_PROMPT = (what: string, instruction: string) =>
-    `${instruction.trim() || 'Make this a clean input for 3D reconstruction.'} Keep it the same ${what}. One single object, the whole object in view and centred with a margin on every side, on a plain light grey background, soft even studio light, no other objects, no text.`;
-
   async function fixPicture(o: { image: ObjectImageInput; prompt: string; instruction: string; fixer: string; signal?: AbortSignal | undefined; onStatus?: ((w: string) => void) | undefined }): Promise<PictureDraft> {
-    const prompt = FIX_PROMPT(o.prompt.slice(0, 600), o.instruction.slice(0, 1000));
     const done = (bytes: Uint8Array, type: ObjectImageInput['type'], modelLabel: string, costUsd: number): PictureDraft => ({ bytes, type, prompt: o.prompt, modelLabel, costUsd });
     if (o.fixer === 'klein') {
       need(ai3dKey);
       o.onStatus?.('sending the picture');
       const url = await upload(o.image, o.signal);
       const job = await runJob(
-        { model: AI3D_MODELS.klein, image_url: url, input: { prompt, image_size: 'square_hd', output_format: 'png', enable_prompt_expansion: false } },
+        kleinJobBody(url, o.prompt.slice(0, 600), o.instruction.slice(0, 1000)),
         'the fixed picture',
         { signal: o.signal, onStatus: o.onStatus, working: 'fixing the picture', deadlineMs: 3 * 60_000 },
       );
-      const a = pickArtifact(job, isImage);
+      const a = pickArtifact(job, isImageArtifact);
       if (!a) throw new Error('AI3D finished without a picture.');
       const bytes = await artifact(a, 'the fixed picture', o.signal);
       return done(bytes, imageType(a, bytes), 'FLUX.3 Klein edit (AI3D)', AI3D_PRICE_USD.klein);
@@ -390,7 +358,7 @@ Reply with JSON only, no other text: {"ok": true|false, "problems": ["short plai
       o.onStatus?.('fixing the picture');
       const b64 = await imagesEdit(`${META_API}/images/edits`, 'api.meta.ai', 'Meta Model API', key, o.signal, {
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: META_MODELS.image, prompt, images: [{ image_url: toDataUri(o.image.bytes, o.image.type) }], n: 1, output_format: 'png', size: '1024x1024' }),
+        body: JSON.stringify(museFixBody(toDataUri(o.image.bytes, o.image.type), o.prompt, o.instruction)),
       });
       return done(b64, 'image/png', 'Muse Image (Meta)', AI3D_PRICE_USD.muse);
     }
@@ -398,11 +366,8 @@ Reply with JSON only, no other text: {"ok": true|false, "problems": ["short plai
       const key = need(openaiKey);
       o.onStatus?.('fixing the picture');
       const form = new FormData();
-      form.append('model', OPENAI_IMAGE_MODEL);
-      form.append('prompt', prompt);
+      for (const [k, v] of Object.entries(gptFixFields(o.prompt, o.instruction))) form.append(k, v);
       form.append('image', new Blob([o.image.bytes as unknown as BlobPart], { type: o.image.type }), `picture.${o.image.type.split('/')[1]}`);
-      form.append('size', '1024x1024');
-      form.append('quality', 'low');
       const b64 = await imagesEdit(`${OPENAI_API}/images/edits`, 'api.openai.com', 'OpenAI', key, o.signal, { body: form });
       return done(b64, 'image/png', 'GPT Image 2.6 Flare (OpenAI)', AI3D_PRICE_USD.gpt);
     }
@@ -473,12 +438,9 @@ Reply with JSON only, no other text: {"ok": true|false, "problems": ["short plai
     if (!choice) throw new Error('Pick Idol or TripoSplat.');
     req.onStatus?.('sending the picture');
     const url = await upload(image, req.signal);
-    const body =
-      choice.id === 'triposplat'
-        ? { model: AI3D_MODELS.triposplat, image_url: url, input: { output_format: 'ply' } }
-        : { model: AI3D_MODELS.idol, image_url: url, input: { mode: choice.id === 'idol-fast' ? 'Real photo' : 'Synthetic' } };
+    const body = splatJobBody(choice.id as SplatChoiceId, url);
     const job = await runJob(body, 'the 3D splat', { signal: req.signal, onStatus: req.onStatus, working: 'building the splat', deadlineMs: 10 * 60_000 });
-    const a = pickArtifact(job, isSplat);
+    const a = pickArtifact(job, isSplatArtifact);
     if (!a) throw new Error('AI3D finished without a splat file.');
     req.onStatus?.('downloading the splat');
     const bytes = await artifact(a, 'the 3D splat', req.signal);
@@ -520,17 +482,4 @@ Reply with JSON only, no other text: {"ok": true|false, "problems": ["short plai
     fixPicture: wrap(fixPicture),
     generate: wrap(generate),
   };
-}
-
-/** Read a checker's reply: JSON, perhaps inside a code fence or after some words. Anything unreadable is "not sure", never "ok". */
-export function parseCheck(text: string): Pick<PictureCheck, 'ok' | 'problems' | 'fix'> {
-  const m = /\{[\s\S]*\}/.exec(text);
-  try {
-    const j = JSON.parse(m ? m[0] : text) as { ok?: unknown; problems?: unknown; fix?: unknown };
-    const problems = Array.isArray(j.problems) ? j.problems.map((p) => String(p).trim()).filter(Boolean).slice(0, 6) : [];
-    const fix = typeof j.fix === 'string' && j.fix.trim() ? j.fix.trim().slice(0, 600) : undefined;
-    return { ok: j.ok === true && problems.length === 0, problems, ...(fix ? { fix } : {}) };
-  } catch {
-    return { ok: false, problems: ['The checker gave an answer that could not be read. Look at the picture yourself.'] };
-  }
 }
